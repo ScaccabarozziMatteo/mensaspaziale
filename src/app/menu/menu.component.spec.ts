@@ -2,9 +2,8 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PLATFORM_ID } from '@angular/core';
-import { AppwriteService } from '../../lib/appwrite';
+import { MenuApiService } from '../../lib/menu-api';
 import { DailyMenu } from '../models/menu.model';
-import { AnalyticsService } from '../service/analyticsService';
 import { MenuComponent } from './menu.component';
 
 function pointerEvent(type: string, init: MouseEventInit): PointerEvent {
@@ -14,16 +13,7 @@ function pointerEvent(type: string, init: MouseEventInit): PointerEvent {
 describe('MenuComponent', () => {
   let component: MenuComponent;
   let fixture: ComponentFixture<MenuComponent>;
-  let appwrite: { getMenu: ReturnType<typeof vi.fn> };
-  let analytics: {
-    dayChanged: ReturnType<typeof vi.fn>;
-    menuLoaded: ReturnType<typeof vi.fn>;
-    menuError: ReturnType<typeof vi.fn>;
-    weekendViewed: ReturnType<typeof vi.fn>;
-    guideToggled: ReturnType<typeof vi.fn>;
-    swipeHintShown: ReturnType<typeof vi.fn>;
-    swipeHintDismissed: ReturnType<typeof vi.fn>;
-  };
+  let menuApi: { getMenu: ReturnType<typeof vi.fn> };
   let storage: {
     getItem: ReturnType<typeof vi.fn>;
     setItem: ReturnType<typeof vi.fn>;
@@ -43,25 +33,15 @@ describe('MenuComponent', () => {
   beforeEach(async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 9, 26, 12));
-    appwrite = { getMenu: vi.fn() };
+    menuApi = { getMenu: vi.fn() };
     storage = { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() };
     storage.getItem.mockReturnValue(null);
-    analytics = {
-      dayChanged: vi.fn(),
-      menuLoaded: vi.fn(),
-      menuError: vi.fn(),
-      weekendViewed: vi.fn(),
-      guideToggled: vi.fn(),
-      swipeHintShown: vi.fn(),
-      swipeHintDismissed: vi.fn()
-    };
-    appwrite.getMenu.mockResolvedValue(menu);
+    menuApi.getMenu.mockResolvedValue(menu);
 
     await TestBed.configureTestingModule({
       imports: [MenuComponent],
       providers: [
-        { provide: AppwriteService, useValue: appwrite },
-        { provide: AnalyticsService, useValue: analytics },
+        { provide: MenuApiService, useValue: menuApi },
         { provide: PLATFORM_ID, useValue: 'browser' }
       ]
     }).compileComponents();
@@ -84,7 +64,7 @@ describe('MenuComponent', () => {
 
     expect(component.italianDayName()).toBe('Lunedì');
     expect(component.dayOfWeekNumber()).toBe(0);
-    expect(appwrite.getMenu).toHaveBeenCalledWith(0, 0);
+    expect(menuApi.getMenu).toHaveBeenCalledWith(0, 0);
     expect(component.menu()?.id).toBe('menu-1');
     expect(component.loading()).toBe(false);
   });
@@ -95,8 +75,7 @@ describe('MenuComponent', () => {
     component.ngOnInit();
 
     expect(component.weekend()).toBe(true);
-    expect(appwrite.getMenu).not.toHaveBeenCalled();
-    expect(analytics.weekendViewed).toHaveBeenCalled();
+    expect(menuApi.getMenu).not.toHaveBeenCalled();
   });
 
   it('uses a Monday anchor for the four-week cycle, including dates before the anchor', () => {
@@ -128,7 +107,6 @@ describe('MenuComponent', () => {
     expect(courses[1].meat_label).toEqual([true, false]);
     expect(courses[1].vegan_label).toEqual([false, true]);
     expect(courses[3].dishes.length).toBe(6);
-    expect(analytics.menuLoaded).toHaveBeenCalledWith(expect.objectContaining({ source: 'network' }));
   });
 
   it('uses a fresh cache entry without requesting the network', async () => {
@@ -139,8 +117,7 @@ describe('MenuComponent', () => {
     await component.loadMenu();
 
     expect(component.menu()?.id).toBe('menu-1');
-    expect(appwrite.getMenu).not.toHaveBeenCalled();
-    expect(analytics.menuLoaded).toHaveBeenCalledWith(expect.objectContaining({ source: 'cache' }));
+    expect(menuApi.getMenu).not.toHaveBeenCalled();
   });
 
   it('keeps a menu cached until the end of the day', async () => {
@@ -154,8 +131,7 @@ describe('MenuComponent', () => {
     await component.loadMenu();
 
     expect(component.menu()?.id).toBe('menu-1');
-    expect(appwrite.getMenu).not.toHaveBeenCalled();
-    expect(analytics.menuLoaded).toHaveBeenCalledWith(expect.objectContaining({ source: 'cache' }));
+    expect(menuApi.getMenu).not.toHaveBeenCalled();
   });
 
   it('refreshes the menu once the cached entry has expired', async () => {
@@ -169,15 +145,16 @@ describe('MenuComponent', () => {
     await component.loadMenu();
 
     expect(storage.removeItem).toHaveBeenCalledWith('menu-0-0');
-    expect(appwrite.getMenu).toHaveBeenCalledWith(0, 0);
+    expect(menuApi.getMenu).toHaveBeenCalledWith(0, 0);
     expect(component.menu()?.id).toBe('menu-1');
-    expect(analytics.menuLoaded).toHaveBeenCalledWith(expect.objectContaining({ source: 'network' }));
   });
 
   it('prunes expired menu entries at startup but keeps unrelated storage', () => {
     const entries = new Map<string, string>([
       ['menu-0-0', JSON.stringify({ expiresAt: Date.now() - 1, menu })],
       ['menu-0-1', JSON.stringify({ expiresAt: Date.now() + 60_000, menu })],
+      ['menu-empty', ''],
+      ['menu-bad', '{bad json'],
       ['swipe-hint-seen', 'true']
     ]);
     const memoryStorage = {
@@ -199,7 +176,9 @@ describe('MenuComponent', () => {
     component.ngOnInit();
 
     expect(entries.has('menu-0-0')).toBe(false);
+    expect(entries.has('menu-bad')).toBe(false);
     expect(entries.has('menu-0-1')).toBe(true);
+    expect(entries.has('menu-empty')).toBe(true);
     expect(entries.has('swipe-hint-seen')).toBe(true);
   });
 
@@ -211,7 +190,7 @@ describe('MenuComponent', () => {
     await component.loadMenu();
 
     expect(storage.removeItem).toHaveBeenCalledWith('menu-0-0');
-    expect(appwrite.getMenu).toHaveBeenCalledWith(0, 0);
+    expect(menuApi.getMenu).toHaveBeenCalledWith(0, 0);
     expect(component.menu()?.id).toBe('menu-1');
   });
 
@@ -228,30 +207,28 @@ describe('MenuComponent', () => {
     expect(component.error()).toBe(false);
   });
 
-  it('shows an error for a missing menu and can retry', async () => {
-    appwrite.getMenu.mockResolvedValue(null);
+  it('shows an error for a missing menu and can retry', async () => {    menuApi.getMenu.mockResolvedValue(null);
     vi.spyOn(console, 'error').mockImplementation(() => {});
     component.italianDayName.set('Lunedì');
     await component.loadMenu();
     expect(component.error()).toBe(true);
     expect(component.loading()).toBe(false);
 
-    appwrite.getMenu.mockResolvedValue(menu);
+    menuApi.getMenu.mockResolvedValue(menu);
     component.retryLoadMenu();
     await Promise.resolve();
     expect(component.error()).toBe(false);
     expect(component.menu()?.id).toBe('menu-1');
   });
 
-  it('shows an error when Appwrite rejects', async () => {
-    appwrite.getMenu.mockRejectedValue(new Error('offline'));
+  it('shows an error when the menu API rejects', async () => {
+    menuApi.getMenu.mockRejectedValue(new Error('offline'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     component.italianDayName.set('Lunedì');
 
     await component.loadMenu();
 
     expect(component.error()).toBe(true);
-    expect(analytics.menuError).toHaveBeenCalledWith({ course: 'Lunedì' });
   });
 
   it('moves forward by button and swipe, but stops before the weekend', () => {
@@ -261,9 +238,6 @@ describe('MenuComponent', () => {
     component.nextDay();
     vi.advanceTimersByTime(300);
     expect(component.dayOffset()).toBe(1);
-    expect(analytics.dayChanged).toHaveBeenCalledWith(expect.objectContaining({
-      direction: 'next', method: 'button', to: 'Martedì'
-    }));
 
     component.dayOffset.set(4);
     component.dayOfWeekNumber.set(4);
@@ -280,9 +254,6 @@ describe('MenuComponent', () => {
     component.previousDay();
     vi.advanceTimersByTime(300);
     expect(component.dayOffset()).toBe(0);
-    expect(analytics.dayChanged).toHaveBeenCalledWith(expect.objectContaining({
-      direction: 'previous', method: 'button', to: 'Lunedì'
-    }));
 
     component.dayOfWeekNumber.set(0);
     component.previousDay();
@@ -296,7 +267,6 @@ describe('MenuComponent', () => {
     vi.spyOn(component, 'previousDay');
     component.onPointerDown(pointerEvent('pointerdown', { clientX: 150, clientY: 100 }));
     expect(component.showSwipeHint()).toBe(false);
-    expect(analytics.swipeHintDismissed).toHaveBeenCalledWith({ via: 'tap' });
 
     component.onPointerUp(pointerEvent('pointerup', { clientX: 180, clientY: 100 }));
     component.onPointerDown(pointerEvent('pointerdown', { clientX: 150, clientY: 100 }));
@@ -306,16 +276,100 @@ describe('MenuComponent', () => {
 
     component.onPointerDown(pointerEvent('pointerdown', { clientX: 150, clientY: 100 }));
     component.onPointerUp(pointerEvent('pointerup', { clientX: 80, clientY: 101 }));
-    expect(component.nextDay).toHaveBeenCalledWith('swipe');
+    expect(component.nextDay).toHaveBeenCalled();
   });
 
-  it('reports guide toggles and weekend state', () => {
-    component.coursesCreator.set([{ id: 'primi', title: 'Primi', icon: '', dishes: [], meat_label: [], fish_label: [], vegan_label: [] }]);
-    component.onGuideToggled(true);
-    expect(analytics.guideToggled).toHaveBeenCalledWith({ open: true, courses: 1 });
-
+  it('reports weekend state', () => {
     component.dayOfWeekNumber.set(6);
     component.handleWeekend();
     expect(component.weekend()).toBe(true);
+  });
+
+  it('discards cache entries that are not complete menus', async () => {
+    storage.getItem.mockReturnValue(JSON.stringify({ menu: { primi_piatti: [] } }));
+    component.menuWeekNumber.set(0);
+    component.dayOfWeekNumber.set(0);
+
+    await component.loadMenu();
+
+    expect(storage.removeItem).toHaveBeenCalledWith('menu-0-0');
+    expect(menuApi.getMenu).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('rejects legacy cache entries written on another day', async () => {
+    storage.getItem.mockReturnValue(JSON.stringify({ ...menu, date: '01/01/2020' }));
+    component.menuWeekNumber.set(0);
+    component.dayOfWeekNumber.set(0);
+
+    await component.loadMenu();
+
+    expect(storage.removeItem).toHaveBeenCalledWith('menu-0-0');
+    expect(menuApi.getMenu).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('skips cache pruning when storage is unavailable', () => {
+    storageAccess.mockReturnValue(null as unknown as Storage);
+
+    component.ngOnInit();
+
+    expect(storageAccess).toHaveBeenCalled();
+  });
+
+  it('defaults date helpers to the current date', () => {
+    expect(component.getDayOfWeek()).toBe(0);
+    expect(component.getItalianDayName()).toBe('Lunedì');
+  });
+
+  it('does nothing when dismissing a hint that is not shown', () => {
+    component.showSwipeHint.set(false);
+
+    component.dismissSwipeHint();
+
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('ignores pointer up without a preceding pointer down', () => {
+    vi.spyOn(component, 'nextDay');
+    vi.spyOn(component, 'previousDay');
+
+    component.onPointerUp(pointerEvent('pointerup', { clientX: 0, clientY: 0 }));
+
+    expect(component.nextDay).not.toHaveBeenCalled();
+    expect(component.previousDay).not.toHaveBeenCalled();
+  });
+
+  it('moves backwards on a right swipe', () => {
+    component.dayOffset.set(1);
+    component.dayOfWeekNumber.set(1);
+    component.italianDayName.set('Martedì');
+
+    component.onPointerDown(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }));
+    component.onPointerUp(pointerEvent('pointerup', { clientX: 180, clientY: 100 }));
+    vi.advanceTimersByTime(300);
+
+    expect(component.dayOffset()).toBe(0);
+  });
+
+  it('returns empty secondi labels when no menu is loaded', () => {
+    const labels = component as unknown as {
+      labelsForSecondi(): unknown[];
+      fishLabelsForSecondi(): unknown[];
+      veganLabelsForSecondi(): unknown[];
+    };
+
+    expect(labels.labelsForSecondi()).toEqual([]);
+    expect(labels.fishLabelsForSecondi()).toEqual([]);
+    expect(labels.veganLabelsForSecondi()).toEqual([]);
+  });
+
+  it('runs without browser APIs on the server', () => {
+    (component as unknown as { platformId: string }).platformId = 'server';
+    component.dayOffset.set(5);
+
+    component.ngOnInit();
+
+    expect(component.weekend()).toBe(true);
+    storageAccess.mockRestore();
+    expect((component as unknown as { storage(): Storage | null }).storage()).toBeNull();
   });
 });

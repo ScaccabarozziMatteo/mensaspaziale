@@ -56,6 +56,7 @@ ui-debug.log
 
 # Caches
 /.angular/cache
+/.netlify
 .sass-cache/
 /connect.lock
 /typings

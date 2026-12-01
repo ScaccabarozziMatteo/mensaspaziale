@@ -69,7 +69,7 @@ describe('MenuSectionComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('🍖');
   });
 
-  it('does not infer vegetarian labels when Appwrite omitted the label arrays', () => {
+  it('does not infer vegetarian labels when the menu API omitted the label arrays', () => {
     component.dishes = ['Pasto senza classificazione'];
     component.meat_label = [];
     component.fish_label = [];

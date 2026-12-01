@@ -1,9 +1,8 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit, PLATFORM_ID, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Renderer2 } from '@angular/core';
-import { AppwriteService } from '../../lib/appwrite';
+import { MenuApiService } from '../../lib/menu-api';
 import { DailyMenu } from '../models/menu.model';
-import { AnalyticsService, DayNavMethod } from '../service/analyticsService';
 import { StarsDirective } from '../service/stars.directive';
 import { MenuAlternativesComponent } from './menu-elements/menu-alternatives.component';
 import { MenuSectionComponent } from './menu-elements/menu-section.component';
@@ -41,8 +40,7 @@ export class MenuComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly renderer = inject(Renderer2);
-  private readonly appwrite = inject(AppwriteService);
-  private readonly analytics = inject(AnalyticsService);
+  private readonly menuApi = inject(MenuApiService);
 
   menu = signal<DailyMenu | null>(null);
   italianDayName = signal<string>('')
@@ -107,7 +105,6 @@ export class MenuComponent implements OnInit {
 
     if (this.isMobile() && !this.readCache('swipe-hint-seen')) {
       this.showSwipeHint.set(true);
-      this.analytics.swipeHintShown();
     }
   }
 
@@ -238,14 +235,12 @@ export class MenuComponent implements OnInit {
     this.menuWeekNumber.set(this.getMenuWeekNumber());
     this.handleWeekend();
 
-    if (this.weekend()) {
-      this.analytics.weekendViewed();
-    } else {
+    if (!this.weekend()) {
       this.loadMenu();
     }
   }
 
-  nextDay(method: DayNavMethod = 'button') {
+  nextDay() {
     const nextOffset = this.dayOffset() + 1;
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + nextOffset);
@@ -254,49 +249,29 @@ export class MenuComponent implements OnInit {
       return; // no weekend
     }
 
-    const from = this.italianDayName();
-
     this.triggerSlide('left', () => {
       this.dayOffset.set(nextOffset);
       this.loading.set(true);
       this.menu.set(null);
       this.updateDisplayDate();
-
-      this.analytics.dayChanged({
-        from,
-        to: this.italianDayName(),
-        direction: 'next',
-        method
-      });
     });
   }
 
-  previousDay(method: DayNavMethod = 'button') {
+  previousDay() {
     if (this.dayOfWeekNumber() <= 0) {
       return;
     }
-
-    const from = this.italianDayName();
 
     this.triggerSlide('right', () => {
       this.dayOffset.update(v => v - 1);
       this.loading.set(true);
       this.menu.set(null);
       this.updateDisplayDate();
-
-      this.analytics.dayChanged({
-        from,
-        to: this.italianDayName(),
-        direction: 'previous',
-        method
-      });
     });
   }
 
   async loadMenu() {
     const cacheKey = `menu-${this.menuWeekNumber()}-${this.dayOfWeekNumber()}`;
-    const startedAt = Date.now();
-    const course = this.italianDayName();
 
     try {
       const cachedMenu = this.readCache(cacheKey);
@@ -308,13 +283,12 @@ export class MenuComponent implements OnInit {
           this.createMenu();
           this.loading.set(false);
           this.error.set(false);
-          this.analytics.menuLoaded({ source: 'cache', course, durationMs: Date.now() - startedAt });
           return;
         }
         this.removeCache(cacheKey);
       }
 
-      const value = await this.appwrite.getMenu(this.menuWeekNumber(), this.dayOfWeekNumber());
+      const value = await this.menuApi.getMenu(this.menuWeekNumber(), this.dayOfWeekNumber());
       if (!value) {
         throw new Error(`No menu found for week ${this.menuWeekNumber()}, day ${this.dayOfWeekNumber()}`);
       }
@@ -324,13 +298,11 @@ export class MenuComponent implements OnInit {
       this.writeCache(cacheKey, JSON.stringify({ expiresAt: this.endOfDay(), menu: value }));
       this.loading.set(false);
       this.error.set(false);
-      this.analytics.menuLoaded({ source: 'network', course, durationMs: Date.now() - startedAt });
     } catch (err) {
       console.error('Error fetching menu:', err);
       this.menu.set(null);
       this.loading.set(false);
       this.error.set(true);
-      this.analytics.menuError({ course });
     }
   }
 
@@ -383,27 +355,22 @@ export class MenuComponent implements OnInit {
     this.num_contorni.set(this.menu()?.contorni.length!);
   }
 
-  onGuideToggled(open: boolean) {
-    this.analytics.guideToggled({ open, courses: this.coursesCreator().length });
-  }
-
   onPointerDown(event: PointerEvent) {
     if (this.showSwipeHint()) {
-      this.dismissSwipeHint('tap');
+      this.dismissSwipeHint();
     }
     this.startX = event.clientX;
     this.startY = event.clientY;
     this.tracking = true;
   }
 
-  dismissSwipeHint(via: 'tap' | 'swipe' = 'tap') {
+  dismissSwipeHint() {
     if (!this.showSwipeHint()) {
       return;
     }
 
     this.writeCache('swipe-hint-seen', 'true');
     this.showSwipeHint.set(false);
-    this.analytics.swipeHintDismissed({ via });
   }
 
   onPointerUp(event: PointerEvent) {
@@ -418,9 +385,9 @@ export class MenuComponent implements OnInit {
     if (Math.abs(deltaX) < minDistance) return;
 
     if (deltaX < 0) {
-      this.nextDay('swipe');
+      this.nextDay();
     } else {
-      this.previousDay('swipe');
+      this.previousDay();
     }
   }
 

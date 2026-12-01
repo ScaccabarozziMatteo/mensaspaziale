@@ -17,6 +17,27 @@ For example, if Monday 2 November is known to use database week `2`, set
 The Angular CLI requires Node.js `22.22.3+` (within major 22), `24.15.0+`
 (within major 24), or `26.0.0+`.
 
+## Data backend (Netlify Database)
+
+The menu is served by `netlify/functions/menu.ts` at `/api/menu?week=0&day=0`.
+The function reads the `menus` table (one row per week/day) using
+`@netlify/database`; its migration lives in `netlify/database/migrations/`.
+
+Netlify applies migrations automatically on deploy and provisions the database
+(copy the `@netlify/database` package requirement — it is already installed).
+For local work:
+
+```bash
+npx netlify link                    # link this checkout to the Netlify site
+npx netlify database migrations apply
+npx netlify dev                     # Angular + functions on http://localhost:8888
+```
+
+`npx netlify dev` proxies the Angular dev server and exposes the function at
+`/api/menu`. Running only `npm start` serves the UI but leaves the menu request
+unavailable. Insert menu rows with `npx netlify database connect`, or load them
+from your existing data source using SQL.
+
 ## Development server
 
 To start a local development server, run:

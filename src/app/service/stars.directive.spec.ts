@@ -61,4 +61,23 @@ describe('StarsDirective', () => {
     directive.ngOnDestroy();
     expect(host.children.length).toBe(0);
   });
+
+  it('ignores changes that do not affect starCount', () => {
+    const host = hostFixture.debugElement.children[0].nativeElement;
+    const directive = hostFixture.debugElement.children[0].injector.get(StarsDirective);
+
+    directive.ngOnChanges({});
+
+    expect(host.children.length).toBe(10);
+  });
+
+  it('does not create stars outside the browser', () => {
+    const host = hostFixture.debugElement.children[0].nativeElement;
+    const directive = hostFixture.debugElement.children[0].injector.get(StarsDirective);
+    (directive as unknown as { platformId: string }).platformId = 'server';
+
+    directive.ngOnChanges({ starCount: { currentValue: 5 } as never });
+
+    expect(host.children.length).toBe(0);
+  });
 });

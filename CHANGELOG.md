@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Replaced Appwrite with Netlify Database: menu rows are read by
+  `netlify/functions/menu.ts` from a Postgres `menus` table, and the Angular
+  client calls `/api/menu` instead of the Appwrite SDK.
+- Added Netlify build/function configuration and database migrations.
+- Removed the runtime analytics wrapper and all Google Analytics tags.
+
 ## [1.3.1] - 2026-11-02
 
 ### Added
