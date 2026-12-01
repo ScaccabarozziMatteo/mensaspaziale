@@ -28,7 +28,6 @@ Node must match the range in `package.json` `engines`.
 - `src/lib/menu-api.ts` — calls `/api/menu` (Netlify Function) and maps rows.
 - `netlify/functions/menu.ts` — serverless menu endpoint backed by Netlify Database.
 - `netlify/database/migrations/` — Postgres schema applied by Netlify on deploy.
-- `netlify/database/import-menus.sql` — standalone import of the current menu rows.
 - `src/environment/environment.ts` — 4-week menu cycle anchor.
 - `public/` — static assets, `_headers` (CSP for Netlify).
 
