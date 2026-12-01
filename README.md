@@ -35,8 +35,12 @@ npx netlify dev                     # Angular + functions on http://localhost:88
 
 `npx netlify dev` proxies the Angular dev server and exposes the function at
 `/api/menu`. Running only `npm start` serves the UI but leaves the menu request
-unavailable. Insert menu rows with `npx netlify database connect`, or load them
-from your existing data source using SQL.
+unavailable. Insert menu rows with `npx netlify database connect`, or import the
+checked-in winter 2026 data directly:
+
+```bash
+npx netlify database connect --query "$(cat netlify/database/import-menus.sql)"
+```
 
 ## Development server
 
