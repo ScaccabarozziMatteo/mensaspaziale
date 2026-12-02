@@ -21,6 +21,18 @@
   }
 
   <div class="container">
+    @if (offline() && menu()) {
+      <div class="offline-banner" role="status" aria-live="polite">
+        <span class="offline-icon" aria-hidden="true">📡</span>
+        <span class="offline-text">
+          Sei offline: stai vedendo il menù salvato.
+          @if (lastUpdatedLabel()) {
+            <span class="offline-updated">Aggiornato il {{ lastUpdatedLabel() }}.</span>
+          }
+        </span>
+      </div>
+    }
+
     <!--HEADER-->
 
     <header>
@@ -77,9 +89,15 @@
         } @else if (error()) {
           <div class="menu-section" role="alert" style="padding: 2cap">
             <h2 class="dish-name" style="font-weight: 600">Impossibile caricare il menu</h2>
-            <h3 class="dish-name" style="margin-top: 0.6rem">
-              Controlla la connessione a internet e prova a ricaricare la pagina!
-            </h3>
+            @if (offline()) {
+              <h3 class="dish-name" style="margin-top: 0.6rem">
+                Sei offline e non c'è ancora un menù salvato. Connettiti a internet e riprova.
+              </h3>
+            } @else {
+              <h3 class="dish-name" style="margin-top: 0.6rem">
+                Controlla la connessione a internet e prova a ricaricare la pagina!
+              </h3>
+            }
             <button type="button" (click)="retryLoadMenu()">Riprova</button>
           </div>
         } @else {

@@ -1,60 +1,93 @@
 import { Injectable } from '@angular/core';
-import { Client, TablesDB, Query } from 'appwrite';
 import { DailyMenu } from '../app/models/menu.model';
 import { appwriteConfig } from '../environment/environment';
 import { toIsoDate } from './iso-date';
 
+/** A row as stored in the Appwrite menu table. */
+interface MenuRow {
+  $id: string;
+  week?: number;
+  day?: number;
+  primi_piatti?: string[];
+  secondi_piatti?: string[];
+  piatto_dello_chef?: string;
+  contorni?: string[];
+  alternative_variabili?: string[];
+  meat_label?: boolean[];
+  fish_label?: boolean[];
+  vegan_label?: boolean[];
+}
+
+interface RowsResponse {
+  rows?: MenuRow[];
+}
+
+/** How long a menu request may take before it is aborted. */
+const REQUEST_TIMEOUT_MS = 10_000;
+
+/** The whole four-week menu is only a few dozen rows. */
+const ROWS_LIMIT = 100;
+
+/**
+ * Reads the menu table over Appwrite's REST API.
+ *
+ * A small `fetch` wrapper replaces the Appwrite web SDK: the app only needs a
+ * single public `listRows` call, while the SDK pulled in ~86 kB of numeric
+ * helpers plus dead Realtime/MQTT chunks.
+ */
 @Injectable({
   providedIn: 'root',
 })
 export class AppwriteService {
-  private client = new Client();
-  private tablesDB: TablesDB;
+  /**
+   * Downloads every menu row in one request. The menu repeats every four
+   * weeks, so caching the whole table lets day navigation work offline.
+   */
+  async getAllMenus(): Promise<DailyMenu[]> {
+    const url = new URL(
+      `${appwriteConfig.endpoint}/tablesdb/${appwriteConfig.databaseId}/tables/${appwriteConfig.menuTableId}/rows`,
+    );
+    url.searchParams.set('queries[0]', JSON.stringify({ method: 'limit', values: [ROWS_LIMIT] }));
+    url.searchParams.set('queries[1]', JSON.stringify({ method: 'orderAsc', attribute: 'week' }));
+    url.searchParams.set('queries[2]', JSON.stringify({ method: 'orderAsc', attribute: 'day' }));
 
-  private readonly databaseID = appwriteConfig.databaseId;
-  private readonly menuTableID = appwriteConfig.menuTableId;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  constructor() {
-    this.client.setEndpoint(appwriteConfig.endpoint).setProject(appwriteConfig.projectId);
+    try {
+      const response = await fetch(url, {
+        headers: {
+          accept: 'application/json',
+          'X-Appwrite-Project': appwriteConfig.projectId,
+        },
+        signal: controller.signal,
+      });
 
-    this.tablesDB = new TablesDB(this.client);
+      if (!response.ok) {
+        throw new Error(`Appwrite request failed with status ${response.status}`);
+      }
+
+      const payload = (await response.json()) as RowsResponse;
+      return (payload.rows ?? []).map((row) => this.toMenu(row));
+    } finally {
+      clearTimeout(timeoutId);
+    }
   }
 
-  /**
-   *
-   * @param week Number of the week - 0 to 3
-   * @param weekday Number of the week day - 0 is Monday
-   * @returns
-   */
-  async getMenu(week: number, weekday: number): Promise<DailyMenu | null> {
-    const result = await this.tablesDB.listRows({
-      databaseId: this.databaseID,
-      tableId: this.menuTableID,
-      queries: [
-        Query.between('week', week, week),
-        Query.between('day', weekday, weekday),
-        Query.limit(2),
-      ],
-    });
-    const rawMenu = result.rows[0];
-    if (!rawMenu) return null;
-    if (result.rows.length > 1) {
-      throw new Error(`Multiple menu rows found for week ${week}, day ${weekday}`);
-    }
-
+  private toMenu(row: MenuRow): DailyMenu {
     return new DailyMenu(
-      rawMenu.$id,
-      rawMenu.week,
-      rawMenu.day,
-      rawMenu.primi_piatti ?? [],
-      rawMenu.secondi_piatti ?? [],
-      rawMenu.piatto_dello_chef ?? '',
-      rawMenu.contorni ?? [],
-      rawMenu.alternative_variabili ?? [],
-      toIsoDate(new Date()),
-      rawMenu.meat_label ?? [],
-      rawMenu.fish_label ?? [],
-      rawMenu.vegan_label ?? [],
+      row.$id,
+      row.week ?? 0,
+      row.day ?? 0,
+      row.primi_piatti ?? [],
+      row.secondi_piatti ?? [],
+      row.piatto_dello_chef ?? '',
+      row.contorni ?? [],
+      row.alternative_variabili ?? [],
+      toIsoDate(),
+      row.meat_label ?? [],
+      row.fish_label ?? [],
+      row.vegan_label ?? [],
     );
   }
 }

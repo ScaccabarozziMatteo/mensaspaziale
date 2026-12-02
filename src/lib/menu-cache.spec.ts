@@ -64,62 +64,71 @@ describe('MenuCacheService', () => {
     TestBed.resetTestingModule();
   });
 
-  it('builds versioned keys from the cycle anchor, week and day', () => {
-    expect(service.menuKey(2, 3)).toBe(`menu-v2-${menuCycle.anchorDate}-2-3`);
+  it('builds one versioned key from the cycle anchor', () => {
+    expect(service.menusKey()).toBe(`menus-v3-${menuCycle.anchorDate}`);
   });
 
-  it('writes a menu until local midnight and reads it back', () => {
-    const key = service.menuKey(0, 0);
+  it('writes the whole menu until local midnight and reads it back', () => {
+    const expiresAt = service.writeMenus([menu]);
 
-    service.writeMenu(key, menu);
-
-    const stored = JSON.parse(storage.getItem(key) as string) as {
+    const stored = JSON.parse(storage.getItem(service.menusKey()) as string) as {
+      updatedAt: number;
       expiresAt: number;
-      menu: DailyMenu;
+      menus: DailyMenu[];
     };
-    expect(stored.expiresAt).toBe(new Date(2026, 9, 27, 0).getTime());
-    expect(stored.menu.id).toBe('menu-1');
-    expect(service.readMenu(key)?.id).toBe('menu-1');
+    expect(expiresAt).toBe(new Date(2026, 9, 27, 0).getTime());
+    expect(stored.expiresAt).toBe(expiresAt);
+    expect(stored.updatedAt).toBe(Date.now());
+    expect(stored.menus).toHaveLength(1);
+
+    const snapshot = service.readSnapshot();
+    expect(snapshot?.fresh).toBe(true);
+    expect(snapshot?.menus[0].id).toBe('menu-1');
+    expect(snapshot?.updatedAt).toBe(Date.now());
+    expect(snapshot?.expiresAt).toBe(expiresAt);
   });
 
-  it('rejects expired cache entries', () => {
-    const key = service.menuKey(0, 0);
-    storage.setItem(key, JSON.stringify({ expiresAt: Date.now() - 1, menu }));
+  it('keeps an expired snapshot readable for offline use', () => {
+    storage.setItem(
+      service.menusKey(),
+      JSON.stringify({ updatedAt: 123, expiresAt: Date.now() - 1, menus: [menu] }),
+    );
 
-    expect(service.readMenu(key)).toBeNull();
+    const snapshot = service.readSnapshot();
+
+    expect(snapshot?.fresh).toBe(false);
+    expect(snapshot?.menus[0].id).toBe('menu-1');
+    expect(snapshot?.updatedAt).toBe(123);
   });
 
-  it('accepts legacy entries written today using an ISO date', () => {
-    const key = service.menuKey(0, 0);
-    storage.setItem(key, JSON.stringify(menu));
+  it('treats entries without timestamps as stale', () => {
+    storage.setItem(service.menusKey(), JSON.stringify({ menus: [menu] }));
 
-    expect(service.readMenu(key)?.id).toBe('menu-1');
+    const snapshot = service.readSnapshot();
+
+    expect(snapshot?.fresh).toBe(false);
+    expect(snapshot?.updatedAt).toBe(0);
+    expect(snapshot?.expiresAt).toBe(0);
   });
 
-  it('rejects legacy entries written on another day', () => {
-    const key = service.menuKey(0, 0);
-    storage.setItem(key, JSON.stringify({ ...menu, date: '2020-01-01' }));
+  it('rejects malformed and incomplete snapshots', () => {
+    storage.setItem(service.menusKey(), '{bad json');
+    expect(service.readSnapshot()).toBeNull();
 
-    expect(service.readMenu(key)).toBeNull();
+    storage.setItem(service.menusKey(), JSON.stringify({ menus: 'nope' }));
+    expect(service.readSnapshot()).toBeNull();
+
+    storage.setItem(service.menusKey(), JSON.stringify({ menus: [{ primi_piatti: [] }] }));
+    expect(service.readSnapshot()).toBeNull();
   });
 
-  it('rejects malformed and incomplete entries', () => {
-    const key = service.menuKey(0, 0);
-
-    storage.setItem(key, '{bad json');
-    expect(service.readMenu(key)).toBeNull();
-
-    storage.setItem(key, JSON.stringify({ menu: { primi_piatti: [] } }));
-    expect(service.readMenu(key)).toBeNull();
-  });
-
-  it('returns null for missing keys and blocked storage', () => {
-    expect(service.readMenu(service.menuKey(1, 1))).toBeNull();
+  it('returns null for a missing snapshot and blocked storage', () => {
+    expect(service.readSnapshot()).toBeNull();
 
     storageAccess.mockImplementation(() => {
       throw new Error('storage blocked');
     });
-    expect(service.readRaw('menu-x')).toBeNull();
+    expect(service.readRaw('menus-x')).toBeNull();
   });
 
   it('does not throw when writes or removals fail', () => {
@@ -132,30 +141,31 @@ describe('MenuCacheService', () => {
 
     expect(() => service.writeRaw('key', 'value')).not.toThrow();
     expect(() => service.remove('key')).not.toThrow();
+    expect(() => service.writeMenus([menu])).not.toThrow();
   });
 
-  it('prunes expired, malformed and empty menu entries', () => {
+  it('prunes legacy and other-cycle entries but keeps the current snapshot', () => {
+    const legacyKey = `menu-v2-${menuCycle.anchorDate}-0-0`;
+    const otherCycleKey = 'menus-v3-2020-01-01';
     const entries = new Map<string, string>([
-      ['menu-0-0', JSON.stringify({ expiresAt: Date.now() - 1, menu })],
-      ['menu-0-1', JSON.stringify({ expiresAt: Date.now() + 60_000, menu })],
-      ['menu-empty', ''],
-      ['menu-bad', '{bad json'],
+      [legacyKey, '{}'],
+      [otherCycleKey, '{}'],
+      [service.menusKey(), JSON.stringify({ menus: [menu] })],
       ['swipe-hint-seen', 'true'],
     ]);
     storageAccess.mockReturnValue(memoryStorage(entries));
 
-    service.pruneExpiredMenus();
+    service.pruneStaleEntries();
 
-    expect(entries.has('menu-0-0')).toBe(false);
-    expect(entries.has('menu-bad')).toBe(false);
-    expect(entries.has('menu-0-1')).toBe(true);
-    expect(entries.has('menu-empty')).toBe(true);
+    expect(entries.has(legacyKey)).toBe(false);
+    expect(entries.has(otherCycleKey)).toBe(false);
+    expect(entries.has(service.menusKey())).toBe(true);
     expect(entries.has('swipe-hint-seen')).toBe(true);
   });
 
   it('skips pruning without storage or when storage access fails', () => {
     storageAccess.mockReturnValue(null as unknown as Storage);
-    expect(() => service.pruneExpiredMenus()).not.toThrow();
+    expect(() => service.pruneStaleEntries()).not.toThrow();
 
     const broken = memoryStorage();
     Object.defineProperty(broken, 'length', {
@@ -164,7 +174,7 @@ describe('MenuCacheService', () => {
       },
     });
     storageAccess.mockReturnValue(broken);
-    expect(() => service.pruneExpiredMenus()).not.toThrow();
+    expect(() => service.pruneStaleEntries()).not.toThrow();
   });
 
   it('does nothing outside the browser', () => {
@@ -174,8 +184,8 @@ describe('MenuCacheService', () => {
     });
     const serverService = TestBed.inject(MenuCacheService);
 
-    serverService.writeMenu('key', menu);
+    serverService.writeMenus([menu]);
 
-    expect(serverService.readMenu('key')).toBeNull();
+    expect(serverService.readSnapshot()).toBeNull();
   });
 });

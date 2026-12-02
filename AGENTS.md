@@ -68,8 +68,10 @@ Preview locally with `GITHUB_TOKEN=... npm run release:dry`.
 - `src/app/models/menu.model.ts` — `DailyMenu` row model.
 - `src/app/service/` — `StarsDirective` (decorative stars) and the Appwrite
   service spec.
-- `src/lib/appwrite.ts` — reads menu rows from the Appwrite Database table.
-- `src/lib/menu-cache.ts` — failure-tolerant menu cache with end-of-day expiry.
+- `src/lib/appwrite.ts` — reads the whole menu table with a small `fetch`
+  wrapper (no Appwrite web SDK in the bundle).
+- `src/lib/menu-cache.ts` — failure-tolerant whole-menu snapshot cache; one
+  download per day, stale snapshots stay readable offline.
 - `src/lib/menu-courses.ts` — pure `DailyMenu` → course-card mapping.
 - `src/lib/menu-date.ts` — day names and four-week cycle index helpers.
 - `src/lib/iso-date.ts` — local `YYYY-MM-DD` helper used by menu/cache dates.
@@ -90,15 +92,16 @@ Preview locally with `GITHUB_TOKEN=... npm run release:dry`.
   Run `npm run format` before committing; CI runs `format:check` and `lint`.
 - TypeScript is strict; keep `strictTemplates` happy and avoid `any` in app code.
 - UI copy and menu field names are Italian (`primi_piatti`, `secondi_piatti`, ...).
-- Menus cache in `localStorage` with an end-of-day expiry; keys include a cache
-  version and the cycle anchor so changing the anchor invalidates old entries.
-  Keep cache reads failure-tolerant (storage may be blocked) and store dates as
-  local `YYYY-MM-DD` (`src/lib/iso-date.ts`), never locale-formatted strings.
+- The complete four-week menu is cached in one `localStorage` snapshot and
+  refreshed after local midnight; stale snapshots remain available offline.
+  Keys include a cache version and cycle anchor. Keep storage failure-tolerant
+  and store dates as local `YYYY-MM-DD` (`src/lib/iso-date.ts`), never locale
+  strings.
 - Menu data comes from the Appwrite Database via `src/lib/appwrite.ts`; the
   browser uses the public project/database/table IDs and never receives a
   database secret. Keep `appwriteConfig` in sync with `appwrite.config.json`.
-- Menus are cached in `localStorage` by `MenuCacheService` so previously visited
-  days remain available offline; there is no service-worker `dataGroups` entry.
+- `MenuCacheService` saves the whole Appwrite table so any weekday in the cycle
+  is available offline; the service worker does not cache API responses.
 - Keep accessibility intact: buttons carry labels, loading/error regions are live
   regions, and decorative emoji are hidden from assistive tech.
 - Respect `prefers-reduced-motion` when adding animations.

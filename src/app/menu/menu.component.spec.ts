@@ -1,24 +1,61 @@
-import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { AppwriteService } from '../../lib/appwrite';
 import { MenuCacheService } from '../../lib/menu-cache';
-import { menuCycle } from '../../environment/environment';
 import { DailyMenu } from '../models/menu.model';
 import { MenuComponent } from './menu.component';
+
+function makeMenu(id: string, week: number, day: number): DailyMenu {
+  return new DailyMenu(
+    id,
+    week,
+    day,
+    ['Pasta'],
+    ['Pollo'],
+    'Chef',
+    ['Insalata'],
+    ['Formaggio'],
+    '2026-10-26',
+    [],
+    [],
+    [],
+  );
+}
+
+function snapshot(menus: DailyMenu[], fresh = true, updatedAt = Date.now()) {
+  return {
+    menus,
+    updatedAt,
+    expiresAt: fresh ? Date.now() + 60_000 : Date.now() - 1,
+    fresh,
+  };
+}
+
+function setOnline(value: boolean): void {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value });
+}
+
+function setVisibility(value: 'visible' | 'hidden'): void {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+}
+
+async function flushPromises(): Promise<void> {
+  for (let index = 0; index < 6; index++) {
+    await Promise.resolve();
+  }
+}
 
 describe('MenuComponent', () => {
   let component: MenuComponent;
   let fixture: ComponentFixture<MenuComponent>;
-  let appwrite: { getMenu: ReturnType<typeof vi.fn> };
+  let appwrite: { getAllMenus: ReturnType<typeof vi.fn> };
   let cache: {
-    menuKey: ReturnType<typeof vi.fn>;
+    readSnapshot: ReturnType<typeof vi.fn>;
+    writeMenus: ReturnType<typeof vi.fn>;
     readRaw: ReturnType<typeof vi.fn>;
     writeRaw: ReturnType<typeof vi.fn>;
-    remove: ReturnType<typeof vi.fn>;
-    readMenu: ReturnType<typeof vi.fn>;
-    writeMenu: ReturnType<typeof vi.fn>;
-    pruneExpiredMenus: ReturnType<typeof vi.fn>;
+    pruneStaleEntries: ReturnType<typeof vi.fn>;
   };
 
   const menu = new DailyMenu(
@@ -40,19 +77,14 @@ describe('MenuComponent', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 9, 26, 12));
 
-    appwrite = { getMenu: vi.fn() };
+    appwrite = { getAllMenus: vi.fn().mockResolvedValue([menu]) };
     cache = {
-      menuKey: vi.fn(
-        (week: number, day: number) => `menu-v2-${menuCycle.anchorDate}-${week}-${day}`,
-      ),
+      readSnapshot: vi.fn().mockReturnValue(null),
+      writeMenus: vi.fn().mockReturnValue(new Date(2026, 9, 27, 0).getTime()),
       readRaw: vi.fn().mockReturnValue(null),
       writeRaw: vi.fn(),
-      remove: vi.fn(),
-      readMenu: vi.fn().mockReturnValue(null),
-      writeMenu: vi.fn(),
-      pruneExpiredMenus: vi.fn(),
+      pruneStaleEntries: vi.fn(),
     };
-    appwrite.getMenu.mockResolvedValue(menu);
 
     await TestBed.configureTestingModule({
       imports: [MenuComponent],
@@ -71,17 +103,19 @@ describe('MenuComponent', () => {
     fixture.destroy();
     vi.restoreAllMocks();
     vi.useRealTimers();
+    delete (navigator as unknown as { onLine?: unknown }).onLine;
+    delete (document as unknown as { visibilityState?: unknown }).visibilityState;
   });
 
-  it('initializes the weekday, requests its menu and hides the loader', async () => {
+  it('initializes the weekday, downloads the whole menu and hides the loader', async () => {
     component.ngOnInit();
-    await Promise.resolve();
+    await flushPromises();
 
     expect(component.italianDayName()).toBe('Lunedì');
     expect(component.dayOfWeekNumber()).toBe(0);
-    expect(cache.pruneExpiredMenus).toHaveBeenCalled();
-    expect(cache.menuKey).toHaveBeenCalledWith(0, 0);
-    expect(appwrite.getMenu).toHaveBeenCalledWith(0, 0);
+    expect(cache.pruneStaleEntries).toHaveBeenCalled();
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(1);
+    expect(cache.writeMenus).toHaveBeenCalledWith([menu]);
     expect(component.menu()?.id).toBe('menu-1');
     expect(component.loading()).toBe(false);
   });
@@ -91,7 +125,7 @@ describe('MenuComponent', () => {
     component.ngOnInit();
 
     expect(component.weekend()).toBe(true);
-    expect(appwrite.getMenu).not.toHaveBeenCalled();
+    expect(appwrite.getAllMenus).not.toHaveBeenCalled();
   });
 
   it('exposes the configured menu season', () => {
@@ -114,50 +148,146 @@ describe('MenuComponent', () => {
     expect(courses[3].dishes.length).toBe(6);
   });
 
-  it('uses a cached menu without requesting the network', async () => {
-    cache.readMenu.mockReturnValue(menu);
+  it('uses a fresh cached snapshot without requesting the network', async () => {
+    cache.readSnapshot.mockReturnValue(snapshot([menu]));
 
     await component.loadMenu();
 
     expect(component.menu()?.id).toBe('menu-1');
     expect(component.loading()).toBe(false);
-    expect(appwrite.getMenu).not.toHaveBeenCalled();
-    expect(cache.writeMenu).not.toHaveBeenCalled();
+    expect(component.offline()).toBe(false);
+    expect(appwrite.getAllMenus).not.toHaveBeenCalled();
+    expect(cache.writeMenus).not.toHaveBeenCalled();
   });
 
-  it('removes a cache miss, fetches the menu and stores it', async () => {
+  it('shows a stale snapshot immediately and refreshes it in the background', async () => {
+    cache.readSnapshot.mockReturnValue(snapshot([menu], false));
+
     await component.loadMenu();
 
-    const key = `menu-v2-${menuCycle.anchorDate}-0-0`;
-    expect(cache.remove).toHaveBeenCalledWith(key);
-    expect(cache.writeMenu).toHaveBeenCalledWith(key, menu);
+    expect(component.menu()?.id).toBe('menu-1');
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(1);
+    expect(cache.writeMenus).toHaveBeenCalledWith([menu]);
   });
 
-  it('shows an error for a missing menu and can retry', async () => {
-    appwrite.getMenu.mockResolvedValue(null);
+  it('shows the saved menu with an offline warning when the device is offline', async () => {
+    setOnline(false);
+    cache.readSnapshot.mockReturnValue(snapshot([menu], false));
+
+    await component.loadMenu();
+
+    expect(component.menu()?.id).toBe('menu-1');
+    expect(component.offline()).toBe(true);
+    expect(component.error()).toBe(false);
+    expect(appwrite.getAllMenus).not.toHaveBeenCalled();
+  });
+
+  it('shows an offline error when there is no saved menu', async () => {
+    setOnline(false);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await component.loadMenu();
+
+    expect(component.error()).toBe(true);
+    expect(component.offline()).toBe(true);
+    expect(component.loading()).toBe(false);
+    expect(appwrite.getAllMenus).not.toHaveBeenCalled();
+  });
+
+  it('keeps the saved menu when a refresh fails', async () => {
+    cache.readSnapshot.mockReturnValue(snapshot([menu], false));
+    appwrite.getAllMenus.mockRejectedValue(new Error('offline'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await component.loadMenu();
+
+    expect(component.menu()?.id).toBe('menu-1');
+    expect(component.offline()).toBe(true);
+    expect(component.error()).toBe(false);
+    expect(component.loading()).toBe(false);
+  });
+
+  it('falls back to the snapshot when the server returns no rows', async () => {
+    cache.readSnapshot.mockReturnValue(snapshot([menu], false));
+    appwrite.getAllMenus.mockResolvedValue([]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await component.loadMenu();
+
+    expect(component.menu()?.id).toBe('menu-1');
+    expect(component.offline()).toBe(true);
+    expect(component.error()).toBe(false);
+  });
+
+  it('shows an error when the menu API rejects without a saved menu', async () => {
+    appwrite.getAllMenus.mockRejectedValue(new Error('offline'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await component.loadMenu();
 
     expect(component.error()).toBe(true);
     expect(component.loading()).toBe(false);
-    expect(component.coursesCreator()).toEqual([]);
+  });
 
-    appwrite.getMenu.mockResolvedValue(menu);
+  it('shows an error when the requested day is missing from the downloaded menu', async () => {
+    appwrite.getAllMenus.mockResolvedValue([makeMenu('other', 1, 0)]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await component.loadMenu();
+
+    expect(component.error()).toBe(true);
+    expect(component.menu()).toBeNull();
+  });
+
+  it('shows an error when a fresh snapshot does not contain the requested day', async () => {
+    cache.readSnapshot.mockReturnValue(snapshot([makeMenu('other', 1, 0)]));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await component.loadMenu();
+
+    expect(component.error()).toBe(true);
+    expect(appwrite.getAllMenus).not.toHaveBeenCalled();
+  });
+
+  it('retries after a failed download', async () => {
+    appwrite.getAllMenus.mockRejectedValueOnce(new Error('offline'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await component.loadMenu();
+    expect(component.error()).toBe(true);
+
     component.retryLoadMenu();
-    await Promise.resolve();
+    await flushPromises();
 
     expect(component.error()).toBe(false);
     expect(component.menu()?.id).toBe('menu-1');
   });
 
-  it('shows an error when the menu API rejects', async () => {
-    appwrite.getMenu.mockRejectedValue(new Error('offline'));
+  it('does not retry a failed background refresh on every day change', async () => {
+    cache.readSnapshot.mockReturnValue(snapshot([menu], false));
+    appwrite.getAllMenus.mockRejectedValue(new Error('offline'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await component.loadMenu();
+    appwrite.getAllMenus.mockClear();
 
-    expect(component.error()).toBe(true);
+    await component.loadMenu();
+
+    expect(appwrite.getAllMenus).not.toHaveBeenCalled();
+  });
+
+  it('navigates to the next day from the downloaded menu without another request', async () => {
+    const tuesday = makeMenu('menu-2', 0, 1);
+    appwrite.getAllMenus.mockResolvedValue([menu, tuesday]);
+
+    await component.loadMenu();
+    component.nextDay();
+    vi.advanceTimersByTime(300);
+    await flushPromises();
+
+    expect(component.dayOffset()).toBe(1);
+    expect(component.menu()?.id).toBe('menu-2');
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(1);
   });
 
   it('moves forward by button, but stops before the weekend', () => {
@@ -223,6 +353,101 @@ describe('MenuComponent', () => {
     expect(component.dayOffset()).toBe(0);
   });
 
+  it('retries a refresh when the device comes back online', async () => {
+    setOnline(false);
+    cache.readSnapshot.mockReturnValue(snapshot([menu], false));
+
+    await component.loadMenu();
+    expect(component.offline()).toBe(true);
+
+    setOnline(true);
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(1);
+    expect(component.offline()).toBe(false);
+  });
+
+  it('marks the menu offline when the connection drops', () => {
+    window.dispatchEvent(new Event('offline'));
+
+    expect(component.offline()).toBe(true);
+  });
+
+  it('refreshes a stale snapshot when the tab becomes visible again', async () => {
+    await component.loadMenu();
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date(2026, 9, 27, 9));
+    setVisibility('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes automatically at local midnight while the app remains open', async () => {
+    await component.loadMenu();
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(new Date(2026, 9, 27, 0, 0, 1).getTime() - Date.now());
+    await flushPromises();
+
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores visibility changes while the tab is hidden', async () => {
+    await component.loadMenu();
+    vi.setSystemTime(new Date(2026, 9, 27, 9));
+    setVisibility('hidden');
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+
+    expect(appwrite.getAllMenus).toHaveBeenCalledTimes(1);
+  });
+
+  it('formats the last update time for the offline banner', () => {
+    expect(component.lastUpdatedLabel()).toBe('');
+
+    component.lastUpdated.set(new Date(2026, 9, 26, 12).getTime());
+
+    expect(component.lastUpdatedLabel()).toContain('26/10/2026');
+  });
+
+  it('renders the offline warning and the last update time', () => {
+    component.menu.set(menu);
+    component.offline.set(true);
+    component.lastUpdated.set(new Date(2026, 9, 26, 12).getTime());
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('.offline-banner') as HTMLElement;
+    expect(banner).not.toBeNull();
+    expect(banner.textContent).toContain('Sei offline');
+    expect(banner.textContent).toContain('26/10/2026');
+  });
+
+  it('explains that nothing is saved when offline without a menu', () => {
+    component.error.set(true);
+    component.offline.set(true);
+    component.loading.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      "Sei offline e non c'è ancora un menù salvato",
+    );
+  });
+
+  it('asks to check the connection when online without a menu', () => {
+    component.error.set(true);
+    component.loading.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'Controlla la connessione a internet e prova a ricaricare la pagina',
+    );
+  });
+
   it('dismisses the swipe hint once and persists the flag', () => {
     component.showSwipeHint.set(true);
 
@@ -253,7 +478,7 @@ describe('MenuComponent', () => {
     component.ngOnInit();
 
     expect(component.weekend()).toBe(true);
-    expect(cache.pruneExpiredMenus).not.toHaveBeenCalled();
+    expect(cache.pruneStaleEntries).not.toHaveBeenCalled();
     expect(cache.readRaw).not.toHaveBeenCalled();
   });
 });

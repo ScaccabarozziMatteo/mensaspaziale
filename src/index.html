@@ -30,10 +30,99 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicons/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="favicons/favicon-16x16.png" />
     <link rel="manifest" href="manifest.webmanifest" />
+
+    <!-- Warm up the Appwrite connection while Angular boots. -->
+    <link rel="preconnect" href="https://fra.cloud.appwrite.io" crossorigin />
+
+    <style>
+      /* Shown until Angular replaces the app-root content, so the first paint
+         is never an empty dark screen. */
+      .app-skeleton {
+        min-height: 100vh;
+        box-sizing: border-box;
+        padding: 24px 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
+        background: radial-gradient(circle at 50% 0%, #0b1b4a 0%, #010622 55%, #000 100%);
+      }
+
+      .app-skeleton-header {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        max-width: 720px;
+      }
+
+      .app-skeleton-line,
+      .app-skeleton-card {
+        display: block;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 16px;
+        animation: app-skeleton-pulse 1.4s ease-in-out infinite;
+      }
+
+      .app-skeleton-title {
+        width: min(280px, 70%);
+        height: 32px;
+      }
+
+      .app-skeleton-badge {
+        width: min(220px, 60%);
+        height: 20px;
+      }
+
+      .app-skeleton-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 16px;
+        width: 100%;
+        max-width: 720px;
+      }
+
+      .app-skeleton-card {
+        height: 120px;
+      }
+
+      @keyframes app-skeleton-pulse {
+        0%,
+        100% {
+          opacity: 0.55;
+        }
+
+        50% {
+          opacity: 1;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-skeleton-line,
+        .app-skeleton-card {
+          animation: none;
+        }
+      }
+    </style>
   </head>
 
   <body>
-    <app-root></app-root>
+    <app-root>
+      <div class="app-skeleton" aria-hidden="true">
+        <div class="app-skeleton-header">
+          <span class="app-skeleton-line app-skeleton-title"></span>
+          <span class="app-skeleton-line app-skeleton-badge"></span>
+        </div>
+        <div class="app-skeleton-grid">
+          <span class="app-skeleton-card"></span>
+          <span class="app-skeleton-card"></span>
+          <span class="app-skeleton-card"></span>
+          <span class="app-skeleton-card"></span>
+        </div>
+      </div>
+    </app-root>
     <noscript>Attiva JavaScript per continuare a usare questa applicazione.</noscript>
   </body>
 </html>

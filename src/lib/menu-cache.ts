@@ -2,21 +2,47 @@ import { isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, PLATFORM_ID } from '@angular/core';
 import { DailyMenu } from '../app/models/menu.model';
 import { menuCycle } from '../environment/environment';
-import { toIsoDate } from './iso-date';
 
 /** Bump the version when the cached payload shape changes. */
-const MENU_CACHE_PREFIX = 'menu-v2-';
+const MENU_CACHE_PREFIX = 'menus-v3-';
 
-interface MenuCacheEntry {
+/** A cached copy of the whole four-week menu. */
+export interface MenuSnapshot {
+  menus: DailyMenu[];
+  /** When the snapshot was downloaded (epoch ms). */
+  updatedAt: number;
+  /** Local midnight after which a fresh download is due (epoch ms). */
   expiresAt: number;
-  menu: DailyMenu;
+  /** Whether the snapshot is still valid for today. */
+  fresh: boolean;
+}
+
+interface MenusCacheEntry {
+  updatedAt: number;
+  expiresAt: number;
+  menus: DailyMenu[];
+}
+
+function isValidMenu(value: unknown): value is DailyMenu {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const menu = value as Partial<DailyMenu>;
+  return (
+    Array.isArray(menu.primi_piatti) &&
+    Array.isArray(menu.secondi_piatti) &&
+    Array.isArray(menu.contorni) &&
+    Array.isArray(menu.alternative_variabili)
+  );
 }
 
 /**
  * Failure-tolerant wrapper around localStorage for menu data.
  *
- * Storage may be blocked (private mode, quota, policy), so every operation
- * degrades to a cache miss instead of breaking menu loading.
+ * The whole menu is cached as one snapshot so every day of the four-week cycle
+ * is available offline. Storage may be blocked (private mode, quota, policy),
+ * so every operation degrades to a cache miss instead of breaking menu loading.
  */
 @Injectable({
   providedIn: 'root',
@@ -25,11 +51,11 @@ export class MenuCacheService {
   private readonly platformId = inject(PLATFORM_ID);
 
   /**
-   * Keys include the cycle anchor, so changing the anchor (for example when a
-   * new seasonal menu is published) invalidates every old entry.
+   * One entry per cycle anchor, so changing the anchor (for example when a new
+   * seasonal menu is published) invalidates every old entry.
    */
-  menuKey(week: number, day: number): string {
-    return `${MENU_CACHE_PREFIX}${menuCycle.anchorDate}-${week}-${day}`;
+  menusKey(): string {
+    return `${MENU_CACHE_PREFIX}${menuCycle.anchorDate}`;
   }
 
   readRaw(key: string): string | null {
@@ -57,74 +83,64 @@ export class MenuCacheService {
   }
 
   /**
-   * Returns the cached menu only while it is still valid, otherwise null.
-   * Current entries carry an end-of-day expiry. Legacy entries without an
-   * expiry are accepted only on the day they were written.
+   * Returns the cached snapshot even after its daily expiry, so the menu stays
+   * readable offline. `fresh` tells callers whether a download is still due.
    */
-  readMenu(key: string): DailyMenu | null {
-    const raw = this.readRaw(key);
+  readSnapshot(): MenuSnapshot | null {
+    const raw = this.readRaw(this.menusKey());
     if (!raw) {
       return null;
     }
 
     try {
-      const parsed = JSON.parse(raw) as Partial<MenuCacheEntry> & Partial<DailyMenu>;
-      const entry = parsed.menu ?? parsed;
-      const validMenu =
-        Array.isArray(entry.primi_piatti) &&
-        Array.isArray(entry.secondi_piatti) &&
-        Array.isArray(entry.contorni) &&
-        Array.isArray(entry.alternative_variabili);
-
-      if (!validMenu) {
+      const parsed = JSON.parse(raw) as Partial<MenusCacheEntry>;
+      if (!Array.isArray(parsed.menus) || !parsed.menus.every(isValidMenu)) {
         return null;
       }
 
-      if (typeof parsed.expiresAt === 'number') {
-        return parsed.expiresAt > Date.now() ? (entry as DailyMenu) : null;
-      }
+      const updatedAt = typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0;
+      const expiresAt = typeof parsed.expiresAt === 'number' ? parsed.expiresAt : 0;
 
-      return entry.date === toIsoDate() ? (entry as DailyMenu) : null;
+      return {
+        menus: parsed.menus,
+        updatedAt,
+        expiresAt,
+        fresh: expiresAt > Date.now(),
+      };
     } catch {
       return null;
     }
   }
 
-  writeMenu(key: string, menu: DailyMenu): void {
-    this.writeRaw(key, JSON.stringify({ expiresAt: this.endOfDay(), menu }));
+  /** Stores the whole menu and returns the timestamp of the next refresh. */
+  writeMenus(menus: DailyMenu[]): number {
+    const expiresAt = this.endOfDay();
+    this.writeRaw(
+      this.menusKey(),
+      JSON.stringify({ updatedAt: Date.now(), expiresAt, menus } satisfies MenusCacheEntry),
+    );
+    return expiresAt;
   }
 
-  /** Drops every menu entry whose end-of-day expiry has passed. */
-  pruneExpiredMenus(): void {
+  /** Drops legacy per-day entries and snapshots from other menu cycles. */
+  pruneStaleEntries(): void {
     const storage = this.storage();
     if (!storage) {
       return;
     }
 
-    const expiredKeys: string[] = [];
+    const currentKey = this.menusKey();
+    const staleKeys: string[] = [];
+
     try {
       for (let index = 0; index < storage.length; index++) {
         const key = storage.key(index);
-        if (!key?.startsWith('menu-')) {
-          continue;
-        }
-
-        const raw = storage.getItem(key);
-        if (!raw) {
-          continue;
-        }
-
-        try {
-          const entry = JSON.parse(raw) as Partial<MenuCacheEntry>;
-          if (typeof entry.expiresAt !== 'number' || entry.expiresAt <= Date.now()) {
-            expiredKeys.push(key);
-          }
-        } catch {
-          expiredKeys.push(key);
+        if (key?.startsWith('menu') && key !== currentKey) {
+          staleKeys.push(key);
         }
       }
 
-      for (const key of expiredKeys) {
+      for (const key of staleKeys) {
         storage.removeItem(key);
       }
     } catch {

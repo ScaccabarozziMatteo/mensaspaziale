@@ -29,8 +29,7 @@
               "node_modules/@fontsource/roboto/latin-500.css",
               "src/custom-theme.scss",
               "src/styles.css"
-            ],
-            "allowedCommonJsDependencies": ["buffer", "json-bigint", "base64-js", "ieee754"]
+            ]
           },
           "configurations": {
             "production": {

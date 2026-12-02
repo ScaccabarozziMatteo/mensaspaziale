@@ -1,12 +1,13 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
   PLATFORM_ID,
   signal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Renderer2 } from '@angular/core';
 import { AppwriteService } from '../../lib/appwrite';
@@ -47,6 +48,10 @@ export class MenuComponent implements OnInit {
   loading = signal(true);
   error = signal(false);
   weekend = signal(false);
+  /** True when the shown menu comes from the offline snapshot. */
+  offline = signal(false);
+  /** When the shown offline snapshot was downloaded. */
+  lastUpdated = signal<number | null>(null);
 
   dayOffset = signal(0);
   displayDate = signal(new Date());
@@ -61,6 +66,27 @@ export class MenuComponent implements OnInit {
   showSwipeHint = signal(false);
 
   readonly coursesCreator = signal<CourseSection[]>([]);
+
+  readonly lastUpdatedLabel = computed(() => {
+    const updatedAt = this.lastUpdated();
+    if (!updatedAt) {
+      return '';
+    }
+
+    return new Intl.DateTimeFormat('it-IT', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(updatedAt));
+  });
+
+  /** Whole four-week menu currently in memory. */
+  private readonly menus = signal<DailyMenu[]>([]);
+  private expiresAt = 0;
+  private refreshFailed = false;
+  private refreshTimeoutId: number | null = null;
 
   // Decorative streaks in the starfield. Negative delays spread across the 20s
   // CSS cycle so they are permanently out of phase with each other.
@@ -105,15 +131,41 @@ export class MenuComponent implements OnInit {
       }
     });
 
+    // Coming back online retries a refresh that failed while offline.
+    const unlistenOnline = this.renderer.listen('window', 'online', () => {
+      this.refreshFailed = false;
+      void this.loadMenu();
+    });
+
+    const unlistenOffline = this.renderer.listen('window', 'offline', () => {
+      this.offline.set(true);
+    });
+
+    // An installed PWA can stay open past midnight; refresh the day's menu as
+    // soon as the tab is visible again.
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible' && !this.isFresh()) {
+        this.refreshFailed = false;
+        void this.loadMenu();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     this.destroyRef.onDestroy(() => {
       unlistenResize();
       unlistenKeys();
+      unlistenOnline();
+      unlistenOffline();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (this.refreshTimeoutId !== null) {
+        window.clearTimeout(this.refreshTimeoutId);
+      }
     });
   }
 
   ngOnInit(): void {
     if (isPlatformBrowser(this.platformId)) {
-      this.cache.pruneExpiredMenus();
+      this.cache.pruneStaleEntries();
     }
 
     this.updateDisplayDate();
@@ -146,7 +198,7 @@ export class MenuComponent implements OnInit {
     this.handleWeekend();
 
     if (!this.weekend()) {
-      this.loadMenu();
+      void this.loadMenu();
     }
   }
 
@@ -180,34 +232,100 @@ export class MenuComponent implements OnInit {
     });
   }
 
-  async loadMenu() {
-    const cacheKey = this.cache.menuKey(this.menuWeekNumber(), this.dayOfWeekNumber());
+  async loadMenu(): Promise<void> {
+    if (this.menus().length === 0) {
+      const snapshot = this.cache.readSnapshot();
+      if (snapshot) {
+        this.menus.set(snapshot.menus);
+        this.expiresAt = snapshot.expiresAt;
+        this.lastUpdated.set(snapshot.updatedAt);
+        this.scheduleRefresh();
+      }
+    }
 
-    try {
-      const cached = this.cache.readMenu(cacheKey);
-      if (cached) {
-        this.showMenu(cached);
+    const shown = this.showMenuFromMemory();
+
+    if (this.menus().length === 0) {
+      if (!this.isOnline()) {
+        this.offline.set(true);
+        this.failMenu(new Error('Offline without a cached menu'));
         return;
       }
 
-      this.cache.remove(cacheKey);
+      await this.refreshMenus(false);
+      return;
+    }
 
-      const value = await this.appwrite.getMenu(this.menuWeekNumber(), this.dayOfWeekNumber());
-      if (!value) {
-        throw new Error(
-          `No menu found for week ${this.menuWeekNumber()}, day ${this.dayOfWeekNumber()}`,
-        );
+    if (this.isFresh()) {
+      this.offline.set(!this.isOnline());
+      if (!shown) {
+        this.failIfNothingShown(this.missingMenuError());
+      }
+      return;
+    }
+
+    if (!this.isOnline()) {
+      this.offline.set(true);
+      if (!shown) {
+        this.failIfNothingShown(this.missingMenuError());
+      }
+      return;
+    }
+
+    if (!this.refreshFailed) {
+      await this.refreshMenus(true);
+    }
+  }
+
+  private async refreshMenus(background: boolean): Promise<void> {
+    try {
+      const menus = await this.appwrite.getAllMenus();
+      if (menus.length === 0) {
+        throw new Error('The menu response was empty');
       }
 
-      this.showMenu(value);
-      this.cache.writeMenu(cacheKey, value);
-    } catch (err) {
-      console.error('Error fetching menu:', err);
-      this.menu.set(null);
-      this.coursesCreator.set([]);
-      this.loading.set(false);
-      this.error.set(true);
+      this.menus.set(menus);
+      this.expiresAt = this.cache.writeMenus(menus);
+      this.lastUpdated.set(Date.now());
+      this.refreshFailed = false;
+      this.offline.set(false);
+      this.scheduleRefresh();
+
+      if (!this.showMenuFromMemory()) {
+        this.failIfNothingShown(this.missingMenuError());
+      }
+    } catch (error) {
+      this.refreshFailed = true;
+
+      // A failed refresh still leaves the previous snapshot readable.
+      const snapshot = this.cache.readSnapshot();
+      if (snapshot) {
+        this.menus.set(snapshot.menus);
+        this.expiresAt = snapshot.expiresAt;
+        this.lastUpdated.set(snapshot.updatedAt);
+        this.offline.set(true);
+        if (this.showMenuFromMemory()) {
+          return;
+        }
+      }
+
+      if (!background || this.menu() === null) {
+        this.failMenu(error);
+      }
     }
+  }
+
+  private showMenuFromMemory(): boolean {
+    const week = this.menuWeekNumber();
+    const day = this.dayOfWeekNumber();
+    const menu = this.menus().find((candidate) => candidate.week === week && candidate.day === day);
+
+    if (!menu) {
+      return false;
+    }
+
+    this.showMenu(menu);
+    return true;
   }
 
   private showMenu(menu: DailyMenu): void {
@@ -217,6 +335,54 @@ export class MenuComponent implements OnInit {
     this.error.set(false);
   }
 
+  private failMenu(error: unknown): void {
+    console.error('Error fetching menu:', error);
+    this.menu.set(null);
+    this.coursesCreator.set([]);
+    this.loading.set(false);
+    this.error.set(true);
+  }
+
+  /** Keeps an already visible menu instead of blanking it on a failed refresh. */
+  private failIfNothingShown(error: unknown): void {
+    if (this.menu() === null) {
+      this.failMenu(error);
+    }
+  }
+
+  private missingMenuError(): Error {
+    return new Error(
+      `No menu found for week ${this.menuWeekNumber()}, day ${this.dayOfWeekNumber()}`,
+    );
+  }
+
+  private isFresh(): boolean {
+    return this.expiresAt > Date.now();
+  }
+
+  /** Refresh automatically at local midnight while the app remains open. */
+  private scheduleRefresh(): void {
+    if (this.refreshTimeoutId !== null) {
+      window.clearTimeout(this.refreshTimeoutId);
+    }
+
+    if (this.expiresAt <= 0) {
+      return;
+    }
+
+    this.refreshTimeoutId = window.setTimeout(
+      () => {
+        this.refreshFailed = false;
+        void this.loadMenu();
+      },
+      Math.max(0, this.expiresAt - Date.now() + 1000),
+    );
+  }
+
+  private isOnline(): boolean {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+  }
+
   handleWeekend() {
     this.weekend.set(this.dayOfWeekNumber() > 4);
   }
@@ -224,6 +390,7 @@ export class MenuComponent implements OnInit {
   retryLoadMenu(): void {
     this.loading.set(true);
     this.error.set(false);
+    this.refreshFailed = false;
     void this.loadMenu();
   }
 
