@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   iOS sees “Add to Home Screen” instructions, and dismissals last 30 days.
 - Self-hosted Roboto through `@fontsource/roboto`, removed the unused Material
   Icons stylesheet and tightened the CSP and bundle budgets.
+- The CSP now allows the Appwrite API origin (`https://fra.cloud.appwrite.io`)
+  in both `index.html` and `public/_headers`.
 
 ### Removed
 
