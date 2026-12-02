@@ -1,3 +1,14 @@
+## [1.4.0-appwrite.1](https://github.com/ScaccabarozziMatteo/mensaspaziale/compare/v1.3.1...v1.4.0-appwrite.1) (2026-12-02)
+
+### Features
+
+* **menu:** cache full menu for offline access ([9a227d6](https://github.com/ScaccabarozziMatteo/mensaspaziale/commit/9a227d6384c06174cac1a737883ff6a338414a9c))
+
+### Bug Fixes
+
+* **pwa:** surface install and update prompts sooner ([3f903fb](https://github.com/ScaccabarozziMatteo/mensaspaziale/commit/3f903fbbe252520850c23f6c8f18c07829892c16))
+* **release:** use compatible changelog preset ([fbf1f12](https://github.com/ScaccabarozziMatteo/mensaspaziale/commit/fbf1f12a2e17cda0b60fe685ea7488369101b5f5))
+
 # Changelog
 
 All notable changes to this project will be documented in this file.
