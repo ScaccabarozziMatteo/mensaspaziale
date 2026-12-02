@@ -56,6 +56,10 @@ export class App {
       return;
     }
 
+    // Check right away so a deployment made while the tab was closed is offered
+    // as soon as the app starts, then keep polling in the background.
+    void this.checkForUpdate();
+
     const intervalId = window.setInterval(
       () => void this.checkForUpdate(),
       UPDATE_CHECK_INTERVAL_MS,

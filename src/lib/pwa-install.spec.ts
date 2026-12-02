@@ -86,6 +86,7 @@ describe('PwaInstallService', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+    delete (window as unknown as { __mensaInstallPrompt?: unknown }).__mensaInstallPrompt;
   });
 
   it('stays hidden until an install signal appears', () => {
@@ -112,6 +113,18 @@ describe('PwaInstallService', () => {
     window.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(true);
+    expect(service.canInstall()).toBe(true);
+    expect(service.visible()).toBe(true);
+  });
+
+  it('uses a prompt captured before the service initialized', () => {
+    const event = installPromptEvent('accepted');
+    (
+      window as unknown as { __mensaInstallPrompt?: BeforeInstallPromptEvent }
+    ).__mensaInstallPrompt = event;
+
+    service.init();
+
     expect(service.canInstall()).toBe(true);
     expect(service.visible()).toBe(true);
   });

@@ -1,5 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, inject, Injectable, OnDestroy, PLATFORM_ID, signal } from '@angular/core';
+import { takeCapturedInstallPrompt } from './install-prompt-capture';
 
 /** Chromium-specific event that lets the page trigger the install prompt. */
 export interface BeforeInstallPromptEvent extends Event {
@@ -67,6 +68,12 @@ export class PwaInstallService implements OnDestroy {
     this.isInstalled.set(this.isStandalone());
     this.isIos.set(this.detectIos());
     this.dismissed.set(this.isDismissed());
+
+    const captured = takeCapturedInstallPrompt();
+    if (captured) {
+      this.deferredPrompt = captured;
+      this.canInstall.set(true);
+    }
 
     window.addEventListener('beforeinstallprompt', this.onBeforeInstallPrompt);
     window.addEventListener('appinstalled', this.onAppInstalled);

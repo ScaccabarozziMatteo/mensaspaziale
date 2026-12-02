@@ -74,6 +74,8 @@ Preview locally with `GITHUB_TOKEN=... npm run release:dry`.
 - `src/lib/menu-date.ts` — day names and four-week cycle index helpers.
 - `src/lib/iso-date.ts` — local `YYYY-MM-DD` helper used by menu/cache dates.
 - `src/lib/pwa-install.ts` — install-prompt state (Chromium/iOS, 30-day dismissal).
+- `src/lib/install-prompt-capture.ts` — captures `beforeinstallprompt` before
+  Angular bootstraps so the install invite is never missed.
 - `src/app/pwa-install-prompt/` — dismissible install banner shown by `App`.
 - `src/environment/environment.ts` — 4-week menu cycle anchor, season label and
   Appwrite client configuration.

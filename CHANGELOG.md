@@ -35,6 +35,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inert “Pokè” menu block, the unused router configuration, the analytics
   wrapper and the Google Fonts dependency.
 
+### Fixed
+
+- The install invite now appears as soon as Chromium fires
+  `beforeinstallprompt` (captured before Angular boots) and the service worker
+  registers 5 s after the app stabilizes instead of 30 s.
+- The update prompt checks for a new deployment at startup and keeps the
+  30-minute/visibility polling, so a release is offered without waiting for the
+  first interval.
+
 ## [1.3.1] - 2026-11-02
 
 ### Added

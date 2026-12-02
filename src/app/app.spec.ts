@@ -127,16 +127,18 @@ describe('App', () => {
     expect(reloadPage).toHaveBeenCalled();
   });
 
-  it('checks for updates every 30 minutes and when the tab becomes visible', async () => {
+  it('checks for updates on startup, every 30 minutes and when the tab becomes visible', async () => {
     vi.useFakeTimers();
     const swUpdate = createSwUpdateMock();
     await createApp({ swUpdate });
 
-    vi.advanceTimersByTime(30 * 60 * 1000);
     expect(swUpdate.checkForUpdate).toHaveBeenCalledTimes(1);
 
-    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(30 * 60 * 1000);
     expect(swUpdate.checkForUpdate).toHaveBeenCalledTimes(2);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(swUpdate.checkForUpdate).toHaveBeenCalledTimes(3);
   });
 
   it('ignores visibility changes while the tab is hidden', async () => {
@@ -149,7 +151,7 @@ describe('App', () => {
 
     document.dispatchEvent(new Event('visibilitychange'));
 
-    expect(swUpdate.checkForUpdate).not.toHaveBeenCalled();
+    expect(swUpdate.checkForUpdate).toHaveBeenCalledTimes(1);
     delete (document as unknown as { visibilityState?: unknown }).visibilityState;
   });
 
@@ -162,7 +164,7 @@ describe('App', () => {
     expect(() => vi.advanceTimersByTime(30 * 60 * 1000)).not.toThrow();
     await Promise.resolve();
 
-    expect(swUpdate.checkForUpdate).toHaveBeenCalledTimes(1);
+    expect(swUpdate.checkForUpdate).toHaveBeenCalledTimes(2);
   });
 
   it('stops checking for updates after the app is destroyed', async () => {
@@ -175,7 +177,7 @@ describe('App', () => {
     vi.advanceTimersByTime(60 * 60 * 1000);
     document.dispatchEvent(new Event('visibilitychange'));
 
-    expect(swUpdate.checkForUpdate).not.toHaveBeenCalled();
+    expect(swUpdate.checkForUpdate).toHaveBeenCalledTimes(1);
   });
 
   it('does not poll on the server', async () => {
