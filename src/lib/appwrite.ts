@@ -77,8 +77,8 @@ export class AppwriteService {
   private toMenu(row: MenuRow): DailyMenu {
     return new DailyMenu(
       row.$id,
-      row.week ?? 0,
-      row.day ?? 0,
+      row.week ?? -1,
+      row.day ?? -1,
       row.primi_piatti ?? [],
       row.secondi_piatti ?? [],
       row.piatto_dello_chef ?? '',

@@ -5,6 +5,7 @@ coverage/
 .netlify/
 out-tsc/
 package-lock.json
+CHANGELOG.md
 public/ngsw-worker.js
 public/safety-worker.js
 appwrite.config.json

@@ -55,7 +55,8 @@ __screenshots__/
 ui-debug.log
 
 # Caches
-/.angular/cache
+/.angular/
+.netlify/
 .sass-cache/
 /connect.lock
 /typings

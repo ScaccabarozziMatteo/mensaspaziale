@@ -2,20 +2,21 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, appwrite, netlify]
   pull_request:
+    branches: [main, appwrite, netlify]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -28,19 +29,8 @@ jobs:
           cache: npm
 
       - run: npm ci
-
       - name: Lint commit messages
         if: github.event_name == 'pull_request'
         run: npx commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Check formatting
-        run: npm run format:check
-
-      - name: Unit tests (coverage >= 85%)
-        run: npm test -- --watch=false
-
-      - name: Production build
-        run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check

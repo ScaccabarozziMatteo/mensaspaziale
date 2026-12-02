@@ -1,116 +1,92 @@
-# Mensaspaziale
+# Mensa Spaziale
 
-This project uses [Angular CLI](https://github.com/angular/angular-cli) 22.2.5.
+Mensa Spaziale is an installable Angular PWA for browsing the canteen's daily
+menu. It downloads the complete four-week menu from Appwrite, keeps a local
+snapshot for offline use, and refreshes the snapshot daily.
 
-## Four-week menu rotation
+## What it does
 
-The menu rows use week indexes `0` through `3`. The app advances that index every
-Monday from `menuCycle.anchorDate` in `src/environment/environment.ts`. Set
-`anchorDate` to a Monday whose menu week you know, then set `anchorWeek` to that
-week's database index. The checked-in date and index are provisional defaults;
-the app cannot determine which menu week is current from the rows alone.
+- Shows the menu for the current weekday and lets you browse other weekdays.
+- Downloads the menu table as a whole, so all menu days are available without
+  another request after the first successful download.
+- Refreshes the saved menu at local midnight, when a stale app is reopened, and
+  when connectivity returns.
+- Shows the saved menu when offline, with a warning and the time it was last
+  downloaded. If there is no saved menu yet, connect to the internet and retry.
+- Supports PWA installation and service-worker updates.
 
-For example, if Monday 2 November is known to use database week `2`, set
-`anchorDate` to `2026-11-02` and `anchorWeek` to `2`. The index then cycles
-`2, 3, 0, 1` each Monday, including across year boundaries.
+The menu is supplied as-is by the canteen and is indicative.
 
-The header label (“Menù Invernale”, etc.) comes from `menuCycle.season` in the
-same file. Update it together with the menu rows when the season changes.
+## Requirements and setup
 
-The Angular CLI requires Node.js `22.22.3+` (within major 22), `24.15.0+`
-(within major 24), or `26.0.0+`.
-
-## Data backend (Appwrite)
-
-The menu rows live in an Appwrite Database table. `src/lib/appwrite.ts`
-(`AppwriteService`) reads the row for a given week/day with the public client
-configuration in `src/environment/environment.ts`; keep those values in sync
-with `appwrite.config.json`.
-
-The browser talks to Appwrite directly using the project/database/table IDs, so
-the table permissions decide what is publicly readable. There is no server-side
-function and no database secret in the bundle.
-
-For local work, the checked-in Appwrite project is used as-is:
+Use Node.js within the range in `package.json` (`engines`), then install and
+start the development server:
 
 ```bash
+npm ci
 npm start
 ```
 
-If you point the app at another project, update both `appwriteConfig` and
-`appwrite.config.json`.
+Open [http://localhost:4200](http://localhost:4200). The development server
+does not enable the service worker, so use a production build on HTTPS (or
+localhost) to test installation, updates, and offline app-shell behavior.
 
-## Development server
+## Menu data and configuration
 
-To start a local development server, run:
+Menu rows are read directly from the public-read Appwrite Database table using
+the REST API in `src/lib/appwrite.ts`. The browser bundle contains only public
+project/database/table IDs; **never add an Appwrite database secret to the
+client**. The project configuration in `src/environment/environment.ts` must
+stay in sync with `appwrite.config.json`. The Appwrite table must permit public
+read access.
 
-```bash
-ng serve
-```
+The four-week rotation uses week indexes `0`–`3`. In
+`src/environment/environment.ts`, set `menuCycle.anchorDate` to a Monday whose
+menu week is known and set `menuCycle.anchorWeek` to that database index. The
+index then advances every Monday and wraps from `3` to `0`. The date and index
+currently checked in are provisional; the app cannot infer the active week from
+the rows alone. Update `menuCycle.season` when the canteen changes the seasonal
+menu.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+On the first successful load, the app stores the complete menu snapshot in
+`localStorage`. It remains available offline even after its daily refresh time
+has passed; the app attempts an update when possible. Clearing browser/site
+storage removes the saved menu. The app also checks for one row per weekday in
+the four-week rotation and displays a warning if rows are missing, duplicated,
+or malformed.
 
-## Code scaffolding
+## Common commands
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev) test runner, use the following command:
+Run project scripts through npm; the `ng` script uses the repository's SQLite
+build cache wrapper.
 
 ```bash
-ng test
+npm start                    # Development server
+npm run build                # Production build
+npm test -- --watch=false    # Single-run Vitest with coverage thresholds
+npm run lint                 # ESLint and Angular template/accessibility checks
+npm run format               # Format files with Prettier
+npm run format:check         # Verify formatting
+npm run test:e2e             # Production PWA smoke test (requires Playwright Chromium)
+npm run check                # Run lint, formatting, unit tests, and PWA smoke test
 ```
 
-For a single non-watching run, use `npm test -- --watch=false`.
+Test coverage must remain at least 85% for statements, branches, functions, and
+lines. `npm test` enforces these thresholds. CI runs `npm run check` on pushes
+and pull requests targeting `main`, `appwrite`, and `netlify`.
 
-## Code quality
+To run the PWA smoke test locally, install its browser once with
+`npx playwright install chromium`. The test builds the production app, downloads
+a fixture menu, waits for the service worker to control the page, then reloads
+with the browser offline and checks that the saved menu and warning are shown.
 
-```bash
-npm run lint          # ESLint: TypeScript and Angular template/accessibility rules
-npm run format        # Prettier write
-npm run format:check  # Prettier verify (used by CI)
-```
+## Releases
 
-## Install invitation
+Releases use Conventional Commits and Semantic Release. Pushing to `main`
+publishes stable versions; `appwrite` and `netlify` publish prereleases on their
+own channels. The GitHub Actions workflow updates the version and changelog,
+creates the tag, and publishes the GitHub release. Do not edit release versions
+or generated changelog entries by hand.
 
-`PwaInstallService` (`src/lib/pwa-install.ts`) captures the Chromium
-`beforeinstallprompt` event and renders a dismissible banner through
-`PwaInstallPromptComponent`. On iOS, where that event never fires, the banner
-shows the manual “Share → Add to Home Screen” steps instead. Dismissals are
-stored in `localStorage` for 30 days, and the banner stays hidden when the app is
-already running in standalone mode.
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+For contribution conventions and repository-specific agent instructions, see
+[`AGENTS.md`](AGENTS.md).

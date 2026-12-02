@@ -21,6 +21,12 @@
   }
 
   <div class="container">
+    @if (menuDataWarning()) {
+      <div class="offline-banner menu-data-warning" role="status" aria-live="polite">
+        {{ menuDataWarning() }} Alcuni menù potrebbero non essere disponibili.
+      </div>
+    }
+
     @if (offline() && menu()) {
       <div class="offline-banner" role="status" aria-live="polite">
         <span class="offline-icon" aria-hidden="true">📡</span>

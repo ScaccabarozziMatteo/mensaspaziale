@@ -104,8 +104,8 @@ describe('AppwriteService', () => {
     expect(result).toEqual([
       expect.objectContaining({
         id: 'row-2',
-        week: 0,
-        day: 0,
+        week: -1,
+        day: -1,
         date: '2026-10-26',
         primi_piatti: [],
         secondi_piatti: [],

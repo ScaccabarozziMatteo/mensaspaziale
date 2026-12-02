@@ -13,6 +13,7 @@ import { Renderer2 } from '@angular/core';
 import { AppwriteService } from '../../lib/appwrite';
 import { MenuCacheService } from '../../lib/menu-cache';
 import { buildCourses, CourseSection } from '../../lib/menu-courses';
+import { describeMenuDataIssues, validateMenuData } from '../../lib/menu-data-validation';
 import { getDayOfWeek, getItalianDayName, getMenuWeekNumber } from '../../lib/menu-date';
 import { DailyMenu } from '../models/menu.model';
 import { StarsDirective } from '../service/stars.directive';
@@ -52,6 +53,8 @@ export class MenuComponent implements OnInit {
   offline = signal(false);
   /** When the shown offline snapshot was downloaded. */
   lastUpdated = signal<number | null>(null);
+  /** Visible warning for missing, duplicate, or malformed weekday rows. */
+  menuDataWarning = signal('');
 
   dayOffset = signal(0);
   displayDate = signal(new Date());
@@ -236,7 +239,7 @@ export class MenuComponent implements OnInit {
     if (this.menus().length === 0) {
       const snapshot = this.cache.readSnapshot();
       if (snapshot) {
-        this.menus.set(snapshot.menus);
+        this.setMenus(snapshot.menus);
         this.expiresAt = snapshot.expiresAt;
         this.lastUpdated.set(snapshot.updatedAt);
         this.scheduleRefresh();
@@ -284,7 +287,7 @@ export class MenuComponent implements OnInit {
         throw new Error('The menu response was empty');
       }
 
-      this.menus.set(menus);
+      this.setMenus(menus);
       this.expiresAt = this.cache.writeMenus(menus);
       this.lastUpdated.set(Date.now());
       this.refreshFailed = false;
@@ -300,7 +303,7 @@ export class MenuComponent implements OnInit {
       // A failed refresh still leaves the previous snapshot readable.
       const snapshot = this.cache.readSnapshot();
       if (snapshot) {
-        this.menus.set(snapshot.menus);
+        this.setMenus(snapshot.menus);
         this.expiresAt = snapshot.expiresAt;
         this.lastUpdated.set(snapshot.updatedAt);
         this.offline.set(true);
@@ -326,6 +329,11 @@ export class MenuComponent implements OnInit {
 
     this.showMenu(menu);
     return true;
+  }
+
+  private setMenus(menus: DailyMenu[]): void {
+    this.menus.set(menus);
+    this.menuDataWarning.set(describeMenuDataIssues(validateMenuData(menus)));
   }
 
   private showMenu(menu: DailyMenu): void {

@@ -120,6 +120,27 @@ describe('MenuComponent', () => {
     expect(component.loading()).toBe(false);
   });
 
+  it('does not warn when the full four-week weekday schedule is present', async () => {
+    const menus = Array.from({ length: 20 }, (_, index) =>
+      makeMenu(`menu-${index}`, Math.floor(index / 5), index % 5),
+    );
+    appwrite.getAllMenus.mockResolvedValue(menus);
+
+    await component.loadMenu();
+    fixture.detectChanges();
+
+    expect(component.menuDataWarning()).toBe('');
+    expect(fixture.nativeElement.querySelector('.menu-data-warning')).toBeNull();
+  });
+
+  it('warns visibly when the downloaded schedule is incomplete', async () => {
+    await component.loadMenu();
+    fixture.detectChanges();
+
+    expect(component.menuDataWarning()).toContain('19 giorni mancanti');
+    expect(fixture.nativeElement.querySelector('.menu-data-warning')).not.toBeNull();
+  });
+
   it('shows the weekend state without requesting a menu', () => {
     component.dayOffset.set(5);
     component.ngOnInit();
