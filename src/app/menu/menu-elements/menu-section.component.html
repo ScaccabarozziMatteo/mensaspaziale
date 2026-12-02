@@ -2,36 +2,37 @@
   <div class="menu-section">
     <div class="section-header">
       <div class="section-title-group">
-        <span class="section-icon">{{icon}}</span>
-        <h2 class="section-title">{{title}}</h2>
+        <span class="section-icon" aria-hidden="true">{{ icon }}</span>
+        <h2 class="section-title">{{ title }}</h2>
       </div>
     </div>
 
     <div class="dishes-grid">
       @for (dish of dishes; track $index) {
-      <div class="dish-item">
-        <div class="dish-header">
-          <div class="dish-name">
-            <p>{{ dish }}</p>
-            @if (title !== 'Dessert' &&
-            meat_label[$index] === false &&
-            fish_label[$index] === false &&
-            vegan_label[$index] === false) {
-            <span class="tag vegetarian">🥕</span>
-            }
-            @if (meat_label ? meat_label[$index] : false) {
-            <span class="tag meat">🍖</span>
-            }
-            @if (vegan_label ? vegan_label[$index] : false) {
-            <span class="tag vegan">🌱</span>
-            }
-            @if (fish_label ? fish_label[$index] : false) {
-            <span class="tag fish">🐟</span>
-            }
-
+        <div class="dish-item">
+          <div class="dish-header">
+            <div class="dish-name">
+              <p>{{ dish }}</p>
+              @if (
+                title !== 'Dessert' &&
+                meat_label[$index] === false &&
+                fish_label[$index] === false &&
+                vegan_label[$index] === false
+              ) {
+                <span class="tag vegetarian" role="img" aria-label="Vegetariano">🥕</span>
+              }
+              @if (meat_label ? meat_label[$index] : false) {
+                <span class="tag meat" role="img" aria-label="Carne">🍖</span>
+              }
+              @if (vegan_label ? vegan_label[$index] : false) {
+                <span class="tag vegan" role="img" aria-label="Vegano">🌱</span>
+              }
+              @if (fish_label ? fish_label[$index] : false) {
+                <span class="tag fish" role="img" aria-label="Pesce">🐟</span>
+              }
+            </div>
           </div>
         </div>
-      </div>
       }
     </div>
   </div>

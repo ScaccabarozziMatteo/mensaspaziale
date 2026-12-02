@@ -1,0 +1,28 @@
+@if (install.visible()) {
+  <aside class="install-banner" aria-labelledby="install-title">
+    <div class="install-copy">
+      <h2 id="install-title">Installa Mensa Spaziale</h2>
+      @if (install.canInstall()) {
+        <p>Aggiungi l'app alla schermata Home per aprire il menu con un tocco.</p>
+      } @else {
+        <p>
+          Per installarla su iPhone o iPad: tocca <strong>Condividi</strong>
+          <span aria-hidden="true">⬆️</span>, poi <strong>Aggiungi alla Home</strong>.
+        </p>
+      }
+    </div>
+    <div class="install-actions">
+      @if (install.canInstall()) {
+        <button type="button" class="install-button" (click)="installApp()">Installa</button>
+      }
+      <button
+        type="button"
+        class="install-dismiss"
+        aria-label="Chiudi invito installazione"
+        (click)="dismiss()"
+      >
+        ✕
+      </button>
+    </div>
+  </aside>
+}

@@ -1,24 +1,19 @@
-<!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
-<!-- * * * * * * * * * * * The content below * * * * * * * * * * * -->
-<!-- * * * * * * * * * * is only a placeholder * * * * * * * * * * -->
-<!-- * * * * * * * * * * and can be replaced.  * * * * * * * * * * -->
-<!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
-<!-- * * * * * * * * * Delete the template below * * * * * * * * * -->
-<!-- * * * * * * * to get started with your project! * * * * * * * -->
-<!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
+@if (unrecoverable()) {
+  <div class="update-banner" role="alert">
+    <span>Aggiorna la pagina per continuare.</span>
+    <button type="button" (click)="reloadPage()">Ricarica</button>
+  </div>
+} @else if (updateReady()) {
+  <div class="update-banner" role="status" aria-live="polite">
+    <span>Nuova versione disponibile.</span>
+    <button type="button" (click)="reload()">Aggiorna</button>
+  </div>
+}
 
+<a class="skip-link" href="#main-content">Vai al menu</a>
 
-<main class="main">
+<main class="main" id="main-content" tabindex="-1">
   <app-menu />
 </main>
 
-<!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
-<!-- * * * * * * * * * * * The content above * * * * * * * * * * * * -->
-<!-- * * * * * * * * * * is only a placeholder * * * * * * * * * * * -->
-<!-- * * * * * * * * * * and can be replaced.  * * * * * * * * * * * -->
-<!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
-<!-- * * * * * * * * * * End of Placeholder  * * * * * * * * * * * * -->
-<!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
-
-
-<router-outlet />
+<app-pwa-install-prompt />

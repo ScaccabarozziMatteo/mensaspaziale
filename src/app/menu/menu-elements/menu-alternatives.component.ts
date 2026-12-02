@@ -22,8 +22,8 @@ export const PLATE_ALTERNATIVES: readonly PlateAlternative[] = [
       { label: 'Contorno caldo o freddo' },
       { label: '1 yogurt' },
       { label: '1 frutto' },
-      { label: '1 dessert' }
-    ]
+      { label: '1 dessert' },
+    ],
   },
   {
     course: 'Secondo piatto',
@@ -31,37 +31,36 @@ export const PLATE_ALTERNATIVES: readonly PlateAlternative[] = [
     items: [
       {
         label: 'Formaggio',
-        detail: '100 g · Brie, Emmenthal, Scamorza, Edamer, formaggi confezionati'
+        detail: '100 g · Brie, Emmenthal, Scamorza, Edamer, formaggi confezionati',
       },
       {
         label: 'Salume',
-        detail: '100 g · Prosciutto cotto (90 g), prosciutto crudo, Bresaola, Speck'
+        detail: '100 g · Prosciutto cotto (90 g), prosciutto crudo, Bresaola, Speck',
       },
       { label: 'Piatto freddo gastronomico' },
       { label: "Tonno all'olio d'oliva" },
       { label: 'Carne in scatola' },
-      { label: '2 yogurt' }
-    ]
+      { label: '2 yogurt' },
+    ],
   },
   {
     course: 'Contorno',
     pick: 0,
     note: 'Non sono previste alternative',
-    items: []
-  }
+    items: [],
+  },
 ];
 
 @Component({
   selector: 'menu-alternatives',
   templateUrl: './menu-alternatives.component.html',
   styleUrl: './menu-alternatives.component.css',
-  changeDetection: ChangeDetectionStrategy.Eager,
-  host: { display: 'block' }
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { display: 'block' },
 })
 export class MenuAlternativesComponent {
   readonly rules = PLATE_ALTERNATIVES;
-  readonly intro =
-    'In sostituzione del piatto in menù: scegli una sola voce per ciascuna portata.';
+  readonly intro = 'In sostituzione del piatto in menù: scegli una sola voce per ciascuna portata.';
   readonly note =
     '* I salumi e i formaggi affettati verranno erogati su richiesta, ' +
     'in base alle tipologie rese disponibili dallo chef nella giornata.';

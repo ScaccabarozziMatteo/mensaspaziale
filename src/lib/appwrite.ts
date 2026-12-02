@@ -2,9 +2,10 @@ import { Injectable } from '@angular/core';
 import { Client, TablesDB, Query } from 'appwrite';
 import { DailyMenu } from '../app/models/menu.model';
 import { appwriteConfig } from '../environment/environment';
+import { toIsoDate } from './iso-date';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class AppwriteService {
   private client = new Client();
@@ -14,28 +15,26 @@ export class AppwriteService {
   private readonly menuTableID = appwriteConfig.menuTableId;
 
   constructor() {
-    this.client
-      .setEndpoint(appwriteConfig.endpoint)
-      .setProject(appwriteConfig.projectId);
+    this.client.setEndpoint(appwriteConfig.endpoint).setProject(appwriteConfig.projectId);
 
     this.tablesDB = new TablesDB(this.client);
   }
 
   /**
-   * 
+   *
    * @param week Number of the week - 0 to 3
    * @param weekday Number of the week day - 0 is Monday
-   * @returns 
+   * @returns
    */
   async getMenu(week: number, weekday: number): Promise<DailyMenu | null> {
     const result = await this.tablesDB.listRows({
       databaseId: this.databaseID,
       tableId: this.menuTableID,
       queries: [
-        Query.between("week", week, week),
-        Query.between("day", weekday, weekday),
+        Query.between('week', week, week),
+        Query.between('day', weekday, weekday),
         Query.limit(2),
-      ]
+      ],
     });
     const rawMenu = result.rows[0];
     if (!rawMenu) return null;
@@ -52,11 +51,10 @@ export class AppwriteService {
       rawMenu.piatto_dello_chef ?? '',
       rawMenu.contorni ?? [],
       rawMenu.alternative_variabili ?? [],
-      new Date().toLocaleDateString(),
+      toIsoDate(new Date()),
       rawMenu.meat_label ?? [],
       rawMenu.fish_label ?? [],
-      rawMenu.vegan_label ?? []
+      rawMenu.vegan_label ?? [],
     );
   }
 }
-

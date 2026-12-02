@@ -1,0 +1,105 @@
+:host {
+  display: block;
+}
+
+.install-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 150;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(680px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 18px;
+  background: rgba(1, 8, 30, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  color: #e8e8e8;
+}
+
+.install-copy h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.install-copy p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.install-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.install-button {
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #01081e;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.install-button:hover {
+  background: #ffffff;
+}
+
+.install-dismiss {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+}
+
+.install-dismiss:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 600px) {
+  .install-banner {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .install-copy h2 {
+    font-size: 0.95rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .install-banner {
+    animation: install-rise 0.4s ease-out;
+  }
+}
+
+@keyframes install-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

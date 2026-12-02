@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.angular/
+.netlify/
+out-tsc/
+package-lock.json
+public/ngsw-worker.js
+public/safety-worker.js
+appwrite.config.json

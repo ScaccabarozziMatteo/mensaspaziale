@@ -15,7 +15,7 @@ describe('DailyMenu Model', () => {
       '25/10/2025',
       [true, false, true, false],
       [false, true, false, true],
-      [true, true, false, false]
+      [true, true, false, false],
     );
 
     expect(menu).toBeTruthy();
@@ -46,7 +46,7 @@ describe('DailyMenu Model', () => {
       '26/10/2025',
       [],
       [],
-      []
+      [],
     );
 
     expect(menu.primi_piatti).toEqual([]);
@@ -67,7 +67,7 @@ describe('DailyMenu Model', () => {
       '27/10/2025',
       [true],
       [false],
-      [true, false]
+      [true, false],
     );
 
     expect(menu.meat_label).toEqual([true]);

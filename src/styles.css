@@ -1,41 +1,40 @@
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: linear-gradient(135deg, #050e41 0%, #010622 50%, #02051d 100%);
-    color: #e8e8e8;
-    min-height: 100vh;
-    overflow-x: hidden;
-    position: relative;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #050e41 0%, #010622 50%, #02051d 100%);
+  color: #e8e8e8;
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
 }
 
 .stars {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 1;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .star {
-    position: absolute;
-    background: white;
-    border-radius: 50%;
-    animation: twinkle 3s infinite ease-in-out;
+  position: absolute;
+  background: white;
+  border-radius: 50%;
+  animation: twinkle 3s infinite ease-in-out;
 }
 
 @keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
 
-    0%,
-    100% {
-        opacity: 0.3;
-        transform: scale(1);
-    }
-
-    50% {
-        opacity: 1;
-        transform: scale(1.2);
-    }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
 }
 
 /*
@@ -47,58 +46,55 @@ body {
  * roughly one is visible every 5s without any JavaScript coordination.
  */
 .shooting-star {
-    position: absolute;
-    width: 110px;
-    height: 2px;
-    border-radius: 2px;
-    background: linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.9));
-    opacity: 0;
-    pointer-events: none;
-    will-change: transform, opacity;
-    animation: shootingStar 20s linear infinite;
+  position: absolute;
+  width: 110px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.9));
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: shootingStar 20s linear infinite;
 }
 
 @keyframes shootingStar {
+  0%,
+  88% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(20deg);
+  }
 
-    0%,
-    88% {
-        opacity: 0;
-        transform: translate3d(0, 0, 0) rotate(20deg);
-    }
+  90% {
+    opacity: 1;
+    transform: translate3d(4vw, 3vh, 0) rotate(20deg);
+  }
 
-    90% {
-        opacity: 1;
-        transform: translate3d(4vw, 3vh, 0) rotate(20deg);
-    }
+  94% {
+    opacity: 1;
+    transform: translate3d(20vw, 15vh, 0) rotate(20deg);
+  }
 
-    94% {
-        opacity: 1;
-        transform: translate3d(20vw, 15vh, 0) rotate(20deg);
-    }
-
-    96%,
-    100% {
-        opacity: 0;
-        transform: translate3d(26vw, 20vh, 0) rotate(20deg);
-    }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate3d(26vw, 20vh, 0) rotate(20deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-
-    .shooting-star {
-        animation: none;
-    }
+  .star,
+  .shooting-star {
+    animation: none;
+  }
 }
 
 @keyframes float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
 
-    0%,
-    100% {
-        transform: translateY(0px);
-    }
-
-    50% {
-        transform: translateY(-20px);
-    }
+  50% {
+    transform: translateY(-20px);
+  }
 }
-

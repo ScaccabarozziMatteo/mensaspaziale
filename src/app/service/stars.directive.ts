@@ -8,11 +8,11 @@ import {
   OnDestroy,
   PLATFORM_ID,
   Renderer2,
-  SimpleChanges
+  SimpleChanges,
 } from '@angular/core';
 
 @Directive({
-  selector: '[appStars]'
+  selector: '[appStars]',
 })
 export class StarsDirective implements OnChanges, OnDestroy {
   @Input() starCount: number = 80;
@@ -53,7 +53,7 @@ export class StarsDirective implements OnChanges, OnDestroy {
       this.renderer.setStyle(star, 'left', Math.random() * 100 + '%');
       this.renderer.setStyle(star, 'top', Math.random() * 100 + '%');
       this.renderer.setStyle(star, 'animationDelay', Math.random() * 3 + 's');
-      this.renderer.setStyle(star, 'animationDuration', (Math.random() * 3 + 2) + 's');
+      this.renderer.setStyle(star, 'animationDuration', Math.random() * 3 + 2 + 's');
 
       this.renderer.appendChild(host, star);
       this.starElements.push(star);

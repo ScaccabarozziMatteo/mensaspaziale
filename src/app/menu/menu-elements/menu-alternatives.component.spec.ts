@@ -8,7 +8,7 @@ describe('MenuAlternativesComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [MenuAlternativesComponent]
+      imports: [MenuAlternativesComponent],
     }).compileComponents();
 
     fixture = TestBed.createComponent(MenuAlternativesComponent);
@@ -29,7 +29,7 @@ describe('MenuAlternativesComponent', () => {
 
   it('emits whether the guide was opened or closed', () => {
     const states: boolean[] = [];
-    component.guideToggled.subscribe(open => states.push(open));
+    component.guideToggled.subscribe((open) => states.push(open));
     const details = document.createElement('details');
     details.open = true;
     component.onToggle({ currentTarget: details } as unknown as Event);

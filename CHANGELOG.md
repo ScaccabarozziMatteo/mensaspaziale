@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Kept Appwrite as the menu backend while applying the polish work:
+  `AppwriteService` still reads the week/day row, and menu dates are now stored
+  as local `YYYY-MM-DD`.
+- Removed the runtime analytics wrapper and all Google Analytics tags.
+- Menu cache keys now include a version and the menu-cycle anchor; cached dates
+  use local `YYYY-MM-DD` instead of locale-formatted strings.
+- The seasonal header label comes from `menuCycle.season`.
+- Split `MenuComponent` into pure date/course helpers, a `MenuCacheService` and a
+  `SwipeNavigationDirective`; components now use `OnPush`.
+- Added keyboard day navigation, labelled toggle buttons, live loading/error
+  regions, hidden decorative emoji, a skip link and reduced-motion support.
+- Added ESLint, Prettier scripts and CI lint/format checks; added separate
+  maskable PWA icons, manifest metadata and a service-worker update prompt.
+- Added a PWA install invitation: Chromium installs through the native prompt,
+  iOS sees “Add to Home Screen” instructions, and dismissals last 30 days.
+- Self-hosted Roboto through `@fontsource/roboto`, removed the unused Material
+  Icons stylesheet and tightened the CSP and bundle budgets.
+
+### Removed
+
+- Unused 1 MB background video, stale service-worker precache entries, the
+  inert “Pokè” menu block, the unused router configuration, the analytics
+  wrapper and the Google Fonts dependency.
+
 ## [1.3.1] - 2026-11-02
 
 ### Added

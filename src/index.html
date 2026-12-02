@@ -1,49 +1,39 @@
 <!doctype html>
 <html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; media-src 'self'; connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self' blob:; frame-src 'none'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Mensaspaziale</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
-<head>
-  <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://www.google-analytics.com; media-src 'self'; connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:* https://fra.cloud.appwrite.io https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self' blob:; frame-src 'none'">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Mensaspaziale</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Theme color per browser mobile -->
+    <meta name="theme-color" content="#010622" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010622" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#010622" />
 
-  <!-- Theme color per browser mobile -->
-  <meta name="theme-color" content="#010622">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010622">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#010622">
+    <!-- Apple devices -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Mensa Spaziale" />
 
-  <!-- Apple devices -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Mensa Spaziale">
+    <!-- MS Tiles -->
+    <meta name="msapplication-TileColor" content="#010622" />
+    <meta name="msapplication-navbutton-color" content="#010622" />
 
-  <!-- MS Tiles -->
-  <meta name="msapplication-TileColor" content="#010622">
-  <meta name="msapplication-navbutton-color" content="#010622">
+    <link rel="icon" type="image/x-icon" href="favicons/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicons/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="favicons/favicon-16x16.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+  </head>
 
-  <link rel="icon" type="image/x-icon" href="favicons/favicon.ico">
-  <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicons/favicon-32x32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicons/favicon-16x16.png">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-</head>
-
-<body>
-  <app-root></app-root>
-  <noscript>Please enable JavaScript to continue using this application.</noscript>
-</body>
-
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-LTZT241CMQ"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-LTZT241CMQ');
-</script>
-
+  <body>
+    <app-root></app-root>
+    <noscript>Attiva JavaScript per continuare a usare questa applicazione.</noscript>
+  </body>
 </html>

@@ -14,8 +14,31 @@ For example, if Monday 2 November is known to use database week `2`, set
 `anchorDate` to `2026-11-02` and `anchorWeek` to `2`. The index then cycles
 `2, 3, 0, 1` each Monday, including across year boundaries.
 
+The header label (“Menù Invernale”, etc.) comes from `menuCycle.season` in the
+same file. Update it together with the menu rows when the season changes.
+
 The Angular CLI requires Node.js `22.22.3+` (within major 22), `24.15.0+`
 (within major 24), or `26.0.0+`.
+
+## Data backend (Appwrite)
+
+The menu rows live in an Appwrite Database table. `src/lib/appwrite.ts`
+(`AppwriteService`) reads the row for a given week/day with the public client
+configuration in `src/environment/environment.ts`; keep those values in sync
+with `appwrite.config.json`.
+
+The browser talks to Appwrite directly using the project/database/table IDs, so
+the table permissions decide what is publicly readable. There is no server-side
+function and no database secret in the bundle.
+
+For local work, the checked-in Appwrite project is used as-is:
+
+```bash
+npm start
+```
+
+If you point the app at another project, update both `appwriteConfig` and
+`appwrite.config.json`.
 
 ## Development server
 
@@ -60,6 +83,23 @@ ng test
 ```
 
 For a single non-watching run, use `npm test -- --watch=false`.
+
+## Code quality
+
+```bash
+npm run lint          # ESLint: TypeScript and Angular template/accessibility rules
+npm run format        # Prettier write
+npm run format:check  # Prettier verify (used by CI)
+```
+
+## Install invitation
+
+`PwaInstallService` (`src/lib/pwa-install.ts`) captures the Chromium
+`beforeinstallprompt` event and renders a dismissible banner through
+`PwaInstallPromptComponent`. On iOS, where that event never fires, the banner
+shows the manual “Share → Add to Home Screen” steps instead. Dismissals are
+stored in `localStorage` for 30 days, and the banner stays hidden when the app is
+already running in standalone mode.
 
 ## Running end-to-end tests
 

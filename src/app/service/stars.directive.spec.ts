@@ -5,9 +5,9 @@ import { StarsDirective } from './stars.directive';
 import { PLATFORM_ID } from '@angular/core';
 
 @Component({
-  selector: '[hostComponent]',
+  selector: 'app-stars-host',
   template: '<div appStars [starCount]="starCount"></div>',
-  imports: [StarsDirective]
+  imports: [StarsDirective],
 })
 class HostComponent {
   @Input() starCount = 10;
@@ -20,7 +20,7 @@ describe('StarsDirective', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [{ provide: PLATFORM_ID, useValue: 'browser' }]
+      providers: [{ provide: PLATFORM_ID, useValue: 'browser' }],
     }).compileComponents();
   });
 
@@ -49,7 +49,7 @@ describe('StarsDirective', () => {
   it('should change star count', () => {
     hostFixture.componentRef.setInput('starCount', 20);
     hostFixture.detectChanges();
-    
+
     const directive = hostFixture.debugElement.children[0].injector.get(StarsDirective);
     expect(directive.starCount).toBe(20);
     expect(hostFixture.debugElement.children[0].nativeElement.children.length).toBe(20);
@@ -59,6 +59,25 @@ describe('StarsDirective', () => {
     const host = hostFixture.debugElement.children[0].nativeElement;
     const directive = hostFixture.debugElement.children[0].injector.get(StarsDirective);
     directive.ngOnDestroy();
+    expect(host.children.length).toBe(0);
+  });
+
+  it('ignores changes that do not affect starCount', () => {
+    const host = hostFixture.debugElement.children[0].nativeElement;
+    const directive = hostFixture.debugElement.children[0].injector.get(StarsDirective);
+
+    directive.ngOnChanges({});
+
+    expect(host.children.length).toBe(10);
+  });
+
+  it('does not create stars outside the browser', () => {
+    const host = hostFixture.debugElement.children[0].nativeElement;
+    const directive = hostFixture.debugElement.children[0].injector.get(StarsDirective);
+    (directive as unknown as { platformId: string }).platformId = 'server';
+
+    directive.ngOnChanges({ starCount: { currentValue: 5 } as never });
+
     expect(host.children.length).toBe(0);
   });
 });

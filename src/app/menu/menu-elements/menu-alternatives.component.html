@@ -14,23 +14,23 @@
           <div class="alt-block-head">
             <h3 class="alt-course">{{ rule.course }}</h3>
             @if (rule.pick > 0) {
-            <span class="alt-pick">scegli 1 tra {{ rule.items.length }}</span>
+              <span class="alt-pick">scegli 1 tra {{ rule.items.length }}</span>
             }
           </div>
 
           @if (rule.note) {
-          <p class="alt-note">{{ rule.note }}</p>
+            <p class="alt-note">{{ rule.note }}</p>
           } @else {
-          <ul class="alt-items">
-            @for (item of rule.items; track $index) {
-            <li class="alt-item">
-              <span class="alt-label">{{ item.label }}</span>
-              @if (item.detail) {
-              <span class="alt-detail">{{ item.detail }}</span>
+            <ul class="alt-items">
+              @for (item of rule.items; track $index) {
+                <li class="alt-item">
+                  <span class="alt-label">{{ item.label }}</span>
+                  @if (item.detail) {
+                    <span class="alt-detail">{{ item.detail }}</span>
+                  }
+                </li>
               }
-            </li>
-            }
-          </ul>
+            </ul>
           }
         </section>
       }
