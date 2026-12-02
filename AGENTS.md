@@ -19,6 +19,47 @@ Angular 22 PWA that shows the daily canteen menu for "Mensa Spaziale".
 Always run scripts through npm: the `ng` script wraps the CLI with the SQLite cache.
 Node must match the range in `package.json` `engines`.
 
+## Commits and releases
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(optional scope): <short description>
+```
+
+The commit-msg hook (`.githooks/commit-msg`) runs commitlint, so an invalid
+message is rejected locally. `npm install`/`npm ci` points `core.hooksPath` at
+`.githooks` through the `prepare` script. To validate the last message manually:
+
+```bash
+npm run commitlint -- --edit .git/COMMIT_EDITMSG
+```
+
+Use these types:
+
+| Type | Release impact |
+| --- | --- |
+| `feat` | minor |
+| `fix`, `perf`, `revert` | patch |
+| `feat!`, `fix!`, or a `BREAKING CHANGE:` footer | major |
+| `chore`, `docs`, `style`, `refactor`, `test`, `build`, `ci` | none |
+
+Examples: `feat(menu): add keyboard day navigation`,
+`fix(cache): expire entries at local midnight`,
+`ci(release): publish prereleases from appwrite`.
+
+[Semantic Release](https://semantic-release.gitbook.io/) runs from
+`.github/workflows/release.yml` on every push:
+
+- `main` → stable `x.y.z` releases.
+- `appwrite` → `x.y.z-appwrite.n` prereleases.
+- `netlify` → `x.y.z-netlify.n` prereleases.
+
+A release updates `CHANGELOG.md`, `package.json` and `package-lock.json`, creates
+the git tag and the GitHub release. Do not edit those versions or the changelog
+by hand; let the workflow do it. Release commits use `[skip ci]` to avoid loops.
+Preview locally with `GITHUB_TOKEN=... npm run release:dry`.
+
 ## Layout
 
 - `src/app/menu/` — main screen (`MenuComponent`), its template/CSS/spec, and the

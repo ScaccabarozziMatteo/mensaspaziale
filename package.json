@@ -10,7 +10,11 @@
     "build": "npm run ng -- build",
     "watch": "npm run ng -- build --watch --configuration development",
     "test": "npm run ng -- test",
-    "typecheck:functions": "tsc -p netlify/functions/tsconfig.json"
+    "typecheck:functions": "tsc -p netlify/functions/tsconfig.json",
+    "commitlint": "commitlint",
+    "release": "semantic-release",
+    "release:dry": "semantic-release --dry-run",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "prettier": {
     "printWidth": 100,
@@ -46,9 +50,19 @@
     "@angular/build": "^22.2.5",
     "@angular/cli": "^22.2.5",
     "@angular/compiler-cli": "^22.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@semantic-release/changelog": "^7.0.0",
+    "@semantic-release/commit-analyzer": "^13.0.1",
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^11.0.1",
+    "@semantic-release/github": "^12.0.11",
+    "@semantic-release/release-notes-generator": "^14.1.1",
     "@vitest/coverage-istanbul": "^5.1.2",
+    "conventional-changelog-conventionalcommits": "^10.4.1",
     "istanbul-lib-instrument": "^6.0.3",
     "jsdom": "^31.0.1",
+    "semantic-release": "^25.0.9",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
   },
