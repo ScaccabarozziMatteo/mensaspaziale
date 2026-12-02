@@ -1,3 +1,9 @@
+## [1.4.0-appwrite.2](https://github.com/ScaccabarozziMatteo/mensaspaziale/compare/v1.4.0-appwrite.1...v1.4.0-appwrite.2) (2026-12-02)
+
+### Features
+
+* **menu:** validate data and smoke-test offline PWA ([2fc02d1](https://github.com/ScaccabarozziMatteo/mensaspaziale/commit/2fc02d1e23bbce36ba4b80409f1e2f844a5d1e32))
+
 ## [1.4.0-appwrite.1](https://github.com/ScaccabarozziMatteo/mensaspaziale/compare/v1.3.1...v1.4.0-appwrite.1) (2026-12-02)
 
 ### Features

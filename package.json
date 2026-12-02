@@ -1,6 +1,6 @@
 {
   "name": "mensaspaziale",
-  "version": "1.4.0-appwrite.1",
+  "version": "1.4.0-appwrite.2",
   "engines": {
     "node": ">=22.22.3 <23 || >=24.15.0 <25 || >=26.0.0"
   },
